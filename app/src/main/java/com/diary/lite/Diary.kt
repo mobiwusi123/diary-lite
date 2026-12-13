@@ -43,6 +43,14 @@ data class Diary(
         put("uuid", uuid)
     }
 
+
+    /** 图片名列表（去掉路径前缀，只留 <uuid>.jpeg） */
+    val imageNames: List<String>
+        get() = images.split("|").filter { it.isNotBlank() }.map { it.substringAfterLast('/') }
+
+    fun withImageNames(names: List<String>): Diary =
+        copy(images = names.joinToString("|"))
+
     companion object {
         fun fromJson(o: JSONObject): Diary = Diary(
             content = o.optString("content"),

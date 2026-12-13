@@ -10,6 +10,10 @@ import java.io.File
  */
 class DiaryStore(private val ctx: Context) {
 
+    /** 供图片清理等操作复用同一个 Context */
+    fun ctxForImages(): Context = ctx
+
+
     private val file: File get() = File(ctx.filesDir, "diary.json")
 
     fun load(): List<Diary> {

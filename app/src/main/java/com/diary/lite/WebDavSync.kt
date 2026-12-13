@@ -100,6 +100,26 @@ class WebDavSync(private val ctx: Context) {
         }
     }
 
+
+    /** 把本地有、云端没有的图片传上去，返回上传张数 */
+    fun uploadMissing(list: List<Diary>): Int {
+        var n = 0
+        list.forEach { d ->
+            ImageStore.names(d.images).forEach { name ->
+                val f = ImageStore.localFile(ctx, name)
+                if (f.exists() && f.length() > 0) {
+                    runCatching {
+                        uploadImage(name, f.readBytes()); n++
+                    }
+                }
+            }
+        }
+        return n
+    }
+
+    /** 云图片直链（给外部打开用） */
+    fun imageUrl(name: String) = fileUrl(name)
+
     private fun ensureDir() {
         val req = Request.Builder().url(dirUrl() + "/")
             .header("Authorization", auth()).method("MKCOL", null).build()
