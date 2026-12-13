@@ -1,0 +1,34 @@
+# 构建产物
+*.iml
+.gradle/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+local.properties
+
+# Gradle 发行包（太大，用 gradle wrapper 代替）
+gradle.zip
+gradle-*/
+
+# IDE
+.idea/
+*.hprof
+.DS_Store
+
+# 签名与私钥
+*.jks
+*.keystore
+*.p12
+keystore.properties
+signing.properties
+
+# 字体（自愿下载，见 README）
+app/src/main/res/font/
+
+# 本地数据 / 备份
+*.db
+*.sqlite
+diary.json
+*.log
