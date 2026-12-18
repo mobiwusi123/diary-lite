@@ -136,6 +136,9 @@ fun DiaryApp(
     var readerInitialUuid by remember { mutableStateOf<String?>(null) }
     var showShelf by remember { mutableStateOf(false) }
     var readerBook by remember { mutableStateOf<Book?>(null) }
+    var showReaderNotes by remember { mutableStateOf(false) }
+    var shelfRefresh by remember { mutableIntStateOf(0) }
+    var annotationVersion by remember { mutableIntStateOf(0) }
     val annotationStore = remember { AnnotationStore(ctx) }
     val bookshelfStore = remember { BookStore(ctx) }
     val scope = rememberCoroutineScope()
@@ -272,11 +275,25 @@ fun DiaryApp(
                     // 补传本地图片
                     val up = dav.uploadMissing(merged)
                     store.save(merged)
+                    // 书籍与阅读进度同步（坚果云）
+                    val bookResult = runCatching { dav.syncBooks(bookshelfStore) }
                     val alive = merged.filter { !it.isDeleted }.size
-                    "同步完成，共 $alive 篇" + if (up > 0) "，上传图片 $up 张" else ""
+                    buildString {
+                        append("同步完成，共 $alive 篇")
+                        if (up > 0) append("，上传图片 $up 张")
+                        bookResult.onSuccess { bookSync ->
+                            if (bookSync.uploaded > 0) append("，上传书籍 ${bookSync.uploaded} 本")
+                            if (bookSync.downloaded > 0) append("，下载书籍 ${bookSync.downloaded} 本")
+                            if (bookSync.removed > 0) append("，清理书籍 ${bookSync.removed} 本")
+                        }.onFailure { error ->
+                            append("；书籍同步失败：${error.message ?: "未知错误"}")
+                        }
+                    }
                 }.getOrElse { "同步失败：${it.message}" }
             }
             refresh()
+            shelfRefresh++
+            annotationVersion++
             if (!silent) { msg = result; syncing = false }
             else if (result.startsWith("同步失败")) msg = result
             onDone(result)
@@ -343,8 +360,8 @@ fun DiaryApp(
                                  IconButton(onClick = { readerInitialUuid = null; showReader = true }) {
                                      Icon(Icons.Default.MenuBook, "阅读")
                                  }
-                                 IconButton(onClick = { showShelf = true }) {
-                                     Icon(Icons.Default.LibraryBooks, "书架")
+                                 IconButton(onClick = { showReaderNotes = true }) {
+                                     Icon(Icons.Default.EditNote, "阅读标注")
                                  }
                                  IconButton(onClick = {
                                     screen = when (screen) {
@@ -380,11 +397,7 @@ fun DiaryApp(
                                             leadingIcon = { Icon(Icons.Default.MenuBook, null, tint = p.primary) },
                                             onClick = { menuExpanded = false; readerInitialUuid = null; showReader = true }
                                         )
-                                        DropdownMenuItem(
-                                            text = { Text("书架", fontFamily = Fonts.cn, fontSize = 14.sp) },
-                                            leadingIcon = { Icon(Icons.Default.LibraryBooks, null, tint = p.primary) },
-                                            onClick = { menuExpanded = false; showShelf = true }
-                                        )
+
                                         DropdownMenuItem(
                                             text = { Text("导出 / 分享", fontFamily = Fonts.cn, fontSize = 14.sp) },
                                             leadingIcon = { Icon(Icons.Default.FileDownload, null, tint = p.primary) },
@@ -440,8 +453,38 @@ fun DiaryApp(
                 }
             }
         },
+        bottomBar = {
+            NavigationBar(containerColor = p.card, tonalElevation = 0.dp) {
+                NavigationBarItem(
+                    selected = !showShelf,
+                    onClick = { showShelf = false },
+                    icon = { Icon(Icons.AutoMirrored.Filled.List, "日记") },
+                    label = { Text("日记", fontFamily = Fonts.cn, fontSize = 11.sp) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = p.primary,
+                        selectedTextColor = p.primary,
+                        indicatorColor = p.primarySoft,
+                        unselectedIconColor = p.sub,
+                        unselectedTextColor = p.sub
+                    )
+                )
+                NavigationBarItem(
+                    selected = showShelf,
+                    onClick = { showShelf = true },
+                    icon = { Icon(Icons.Default.LibraryBooks, "书架") },
+                    label = { Text("书架", fontFamily = Fonts.cn, fontSize = 11.sp) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = p.primary,
+                        selectedTextColor = p.primary,
+                        indicatorColor = p.primarySoft,
+                        unselectedIconColor = p.sub,
+                        unselectedTextColor = p.sub
+                    )
+                )
+            }
+        },
         floatingActionButton = {
-            FloatingActionButton(
+            if (!showShelf) FloatingActionButton(
                 onClick = { editing = null; showEditor = true },
                 containerColor = p.primary,
                 contentColor = p.onPrimary,
@@ -451,7 +494,15 @@ fun DiaryApp(
         }
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
-            when (screen) {
+            if (showShelf) {
+                BookShelfScreen(
+                    bookStore = bookshelfStore,
+                    annotationStore = annotationStore,
+                    onBack = { showShelf = false },
+                    onOpenBook = { book -> readerBook = book },
+                    refreshKey = shelfRefresh
+                )
+            } else when (screen) {
                 Screen.LIST ->
                     if (shown.isEmpty()) {
                         EmptyState(query) { editing = null; showEditor = true }
@@ -544,18 +595,21 @@ fun DiaryApp(
         onEdit = { target -> showReader = false; editing = target; showEditor = true }
     )
 
-    if (showShelf) BookShelfScreen(
-        bookStore = bookshelfStore,
+    if (showReaderNotes) ReadingNotesScreen(
         annotationStore = annotationStore,
-        onBack = { showShelf = false },
-        onOpenBook = { book -> readerBook = book }
+        diaries = diaries,
+        books = remember { bookshelfStore.loadAll() },
+        onBack = { showReaderNotes = false },
+        onOpenBook = { book -> showReaderNotes = false; readerBook = book },
+        onOpenDiary = { diary -> showReaderNotes = false; detail = diary },
+        refreshKey = annotationVersion
     )
     readerBook?.let { book ->
         BookReaderScreen(
             book = book,
             bookStore = bookshelfStore,
             annotationStore = annotationStore,
-            onDismiss = { readerBook = null }
+            onDismiss = { readerBook = null; shelfRefresh++ }
         )
     }
 

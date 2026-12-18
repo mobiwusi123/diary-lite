@@ -15,22 +15,35 @@ import java.nio.charset.CodingErrorAction
 import java.nio.charset.Charset
 import java.util.UUID
 import java.util.zip.ZipFile
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 /** 书籍本地导入与存储。原始文件和按章提取的纯文本均只放在 app 私有目录。 */
+data class BookLibrarySnapshot(
+    val books: List<Book>,
+    val deletedBooks: Map<String, Long>,
+)
+
 class BookStore(private val context: Context) {
     private val libraryFile get() = AtomicFile(File(context.filesDir, "books.json"))
     private val bookFilesDir get() = File(context.filesDir, "books").apply { mkdirs() }
 
     @Synchronized
     fun loadAll(): List<Book> = runCatching {
-        val text = libraryFile.openRead().bufferedReader().use { it.readText() }
-        val root = JSONObject(text)
+        val root = readLibraryRoot() ?: return emptyList()
         val array = root.optJSONArray("books") ?: JSONArray()
         (0 until array.length()).mapNotNull { index ->
             runCatching { Book.fromJson(array.getJSONObject(index)) }.getOrNull()
         }.filter { it.chapters.isNotEmpty() }
             .sortedByDescending { it.importedAt }
     }.getOrDefault(emptyList())
+
+    @Synchronized
+    fun cloudSnapshot(): BookLibrarySnapshot = BookLibrarySnapshot(loadAll(), loadDeletedBooks())
+
+    @Synchronized
+    fun deletedBookTombstones(): Map<String, Long> = loadDeletedBooks()
 
     fun get(bookId: String): Book? = loadAll().firstOrNull { it.id == bookId }
 
@@ -102,6 +115,7 @@ class BookStore(private val context: Context) {
         books[index] = book.copy(
             lastReadChapter = chapterIndex.coerceIn(0, (book.chapterCount - 1).coerceAtLeast(0)),
             lastReadOffset = charOffset.coerceAtLeast(0),
+            progressUpdatedAt = System.currentTimeMillis(),
         )
         saveAll(books)
     }
@@ -110,18 +124,153 @@ class BookStore(private val context: Context) {
     fun delete(bookId: String): Boolean {
         val books = loadAll()
         val book = books.firstOrNull { it.id == bookId } ?: return false
-        saveAll(books.filterNot { it.id == bookId })
-        book.chapters.forEach { File(bookFilesDir, it.fileName).delete() }
-        File(bookFilesDir, book.originalFileName).delete()
+        val tombstones = loadDeletedBooks().toMutableMap().apply { put(bookId, System.currentTimeMillis()) }
+        saveAll(books.filterNot { it.id == bookId }, tombstones)
+        deleteBookFiles(book)
         return true
     }
 
     fun originalFile(bookId: String): File? = get(bookId)?.let { File(bookFilesDir, it.originalFileName) }
 
-    private fun saveAll(books: List<Book>) {
+    /** 创建可上传到 WebDAV 的逐书压缩包，包含原始文件、章节文本、目录和阅读进度。 */
+    @Synchronized
+    fun exportBookArchive(bookId: String, destination: File) {
+        val book = get(bookId) ?: throw IllegalArgumentException("书籍不存在")
+        require(isSafeBookId(book.id)) { "书籍 ID 无效" }
+        val names = (listOf(book.originalFileName) + book.chapters.map { it.fileName }).distinct()
+        require(names.all(::isSafeLocalName)) { "书籍文件名无效" }
+        destination.parentFile?.mkdirs()
+        ZipOutputStream(destination.outputStream().buffered()).use { zip ->
+            zip.putNextEntry(ZipEntry("manifest.json"))
+            zip.write(JSONObject().put("version", 1).put("book", book.toJson()).toString().toByteArray(Charsets.UTF_8))
+            zip.closeEntry()
+            names.forEach { name ->
+                val source = File(bookFilesDir, name)
+                if (!source.isFile) throw IllegalStateException("书籍文件缺失：$name")
+                zip.putNextEntry(ZipEntry("payload/$name"))
+                source.inputStream().buffered().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
+    }
+
+    /** 导入另一台设备上传的书籍压缩包；文件先落在临时目录，验证完整后再加入书架。 */
+    @Synchronized
+    fun importBookArchive(archive: File, expectedBookId: String? = null): Book {
+        require(archive.isFile && archive.length() > 0L) { "云端书籍文件为空" }
+        val staging = File(bookFilesDir, ".sync-${UUID.randomUUID()}").apply { mkdirs() }
+        try {
+            var incoming: Book? = null
+            val stagedNames = mutableSetOf<String>()
+            ZipInputStream(archive.inputStream().buffered()).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    if (!entry.isDirectory) when {
+                        entry.name == "manifest.json" -> {
+                            val bytes = zip.readBoundedBytes(1024 * 1024)
+                            incoming = Book.fromJson(JSONObject(bytes.toString(Charsets.UTF_8)).getJSONObject("book"))
+                        }
+                        entry.name.startsWith("payload/") -> {
+                            val name = entry.name.removePrefix("payload/")
+                            require(isSafeLocalName(name) && stagedNames.add(name)) { "书籍压缩包包含无效路径" }
+                            File(staging, name).outputStream().buffered().use { output -> zip.copyTo(output) }
+                        }
+                        else -> throw IllegalArgumentException("书籍压缩包结构无效")
+                    }
+                    zip.closeEntry()
+                }
+            }
+            val book = incoming ?: throw IllegalArgumentException("书籍压缩包缺少目录")
+            require(isSafeBookId(book.id) && isSafeLocalName(book.originalFileName) &&
+                book.chapters.all { isSafeLocalName(it.fileName) }) { "书籍目录包含无效文件名" }
+            require(expectedBookId == null || book.id == expectedBookId) { "云端书籍 ID 与目录不匹配" }
+            val requiredNames = (listOf(book.originalFileName) + book.chapters.map { it.fileName }).distinct()
+            require(requiredNames.all { it in stagedNames }) { "书籍压缩包缺少正文文件" }
+
+            val existing = get(book.id)
+            val currentTombstone = loadDeletedBooks()[book.id] ?: 0L
+            val activityAt = maxOf(book.importedAt, book.progressUpdatedAt)
+            require(currentTombstone < activityAt) { "这本书已在本机删除" }
+            requiredNames.forEach { name ->
+                val staged = File(staging, name)
+                val target = File(bookFilesDir, name)
+                if (target.exists() && !target.delete()) throw IllegalStateException("无法替换书籍文件")
+                if (!staged.renameTo(target)) {
+                    staged.copyTo(target, overwrite = true)
+                    staged.delete()
+                }
+            }
+            val merged = if (existing == null || existing.progressUpdatedAt <= book.progressUpdatedAt) book else {
+                book.copy(
+                    lastReadChapter = existing.lastReadChapter,
+                    lastReadOffset = existing.lastReadOffset,
+                    progressUpdatedAt = existing.progressUpdatedAt,
+                )
+            }
+            val tombstones = loadDeletedBooks().toMutableMap().apply { remove(book.id) }
+            val books = loadAll().filterNot { it.id == book.id } + merged
+            saveAll(books, tombstones)
+            return merged
+        } finally {
+            staging.deleteRecursively()
+        }
+    }
+
+    /** 合并云端书目和进度；新书的文件需先由 importBookArchive 下载到本机。 */
+    @Synchronized
+    fun mergeCloudSnapshot(remote: BookLibrarySnapshot): BookLibrarySnapshot {
+        val localBooks = loadAll().associateBy { it.id }
+        val remoteBooks = remote.books.associateBy { it.id }
+        val tombstones = (loadDeletedBooks().keys + remote.deletedBooks.keys).associateWith { id ->
+            maxOf(loadDeletedBooks()[id] ?: 0L, remote.deletedBooks[id] ?: 0L)
+        }.toMutableMap()
+        val mergedBooks = mutableListOf<Book>()
+        (localBooks.keys + remoteBooks.keys).distinct().forEach { id ->
+            val local = localBooks[id]
+            val cloud = remoteBooks[id]
+            val book = when {
+                local == null -> cloud
+                cloud == null -> local
+                cloud.progressUpdatedAt > local.progressUpdatedAt -> local.copy(
+                    lastReadChapter = cloud.lastReadChapter,
+                    lastReadOffset = cloud.lastReadOffset,
+                    progressUpdatedAt = cloud.progressUpdatedAt,
+                )
+                else -> local
+            } ?: return@forEach
+            val deletedAt = tombstones[id] ?: 0L
+            if (deletedAt >= maxOf(book.importedAt, book.progressUpdatedAt)) {
+                local?.let(::deleteBookFiles)
+            } else {
+                tombstones.remove(id)
+                mergedBooks.add(book)
+            }
+        }
+        saveAll(mergedBooks, tombstones)
+        return BookLibrarySnapshot(mergedBooks.sortedByDescending { it.importedAt }, tombstones)
+    }
+
+    private fun readLibraryRoot(): JSONObject? = runCatching {
+        JSONObject(libraryFile.openRead().bufferedReader().use { it.readText() })
+    }.getOrNull()
+
+    private fun loadDeletedBooks(): Map<String, Long> = runCatching {
+        val deleted = readLibraryRoot()?.optJSONObject("deletedBooks") ?: JSONObject()
+        val result = mutableMapOf<String, Long>()
+        val keys = deleted.keys()
+        while (keys.hasNext()) {
+            val id = keys.next()
+            val at = deleted.optLong(id, 0L)
+            if (isSafeBookId(id) && at > 0L) result[id] = at
+        }
+        result
+    }.getOrDefault(emptyMap())
+
+    private fun saveAll(books: List<Book>, deletedBooks: Map<String, Long> = loadDeletedBooks()) {
         val json = JSONObject().apply {
-            put("version", 1)
+            put("version", 2)
             put("books", JSONArray().apply { books.forEach { put(it.toJson()) } })
+            put("deletedBooks", JSONObject().apply { deletedBooks.forEach { (id, at) -> put(id, at) } })
         }.toString()
         val atomic = libraryFile
         var stream: FileOutputStream? = null
@@ -133,6 +282,31 @@ class BookStore(private val context: Context) {
             stream?.let(atomic::failWrite)
             throw error
         }
+    }
+
+    private fun deleteBookFiles(book: Book) {
+        (listOf(book.originalFileName) + book.chapters.map { it.fileName })
+            .filter(::isSafeLocalName)
+            .forEach { File(bookFilesDir, it).delete() }
+    }
+
+    private fun isSafeBookId(id: String): Boolean = id.matches(Regex("[A-Za-z0-9_-]{1,80}"))
+
+    private fun isSafeLocalName(name: String): Boolean = name.isNotBlank() &&
+        name == File(name).name && !name.contains('/') && !name.contains('\\') && name != "." && name != ".."
+
+    private fun java.io.InputStream.readBoundedBytes(maxBytes: Int): ByteArray {
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val read = read(buffer)
+            if (read < 0) break
+            total += read
+            require(total <= maxBytes) { "书籍目录过大" }
+            output.write(buffer, 0, read)
+        }
+        return output.toByteArray()
     }
 
     private fun queryDisplayName(uri: Uri): String {

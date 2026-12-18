@@ -38,9 +38,10 @@ fun BookShelfScreen(
     annotationStore: AnnotationStore,
     onBack: () -> Unit,
     onOpenBook: (Book) -> Unit,
+    refreshKey: Int = 0,
 ) {
     val p = palette()
-    var books by remember { mutableStateOf(bookStore.loadAll()) }
+    var books by remember(refreshKey) { mutableStateOf(bookStore.loadAll()) }
     var importing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var deleteTarget by remember { mutableStateOf<Book?>(null) }

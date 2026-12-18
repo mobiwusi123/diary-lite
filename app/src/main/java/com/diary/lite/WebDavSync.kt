@@ -3,10 +3,12 @@ package com.diary.lite
 import android.content.Context
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /**
@@ -41,6 +43,15 @@ class WebDavSync(private val ctx: Context) {
     private fun auth() = Credentials.basic(account, password, Charsets.UTF_8)
     private fun dirUrl() = "${server.trimEnd('/')}/diary"
     private fun fileUrl(n: String) = "${dirUrl()}/$n"
+    private fun booksDirUrl() = "${dirUrl()}/books"
+    private fun bookCatalogUrl() = "${booksDirUrl()}/index.json"
+
+    data class BookSyncResult(val uploaded: Int, val downloaded: Int, val removed: Int)
+
+    private data class RemoteBookCatalog(
+        val snapshot: BookLibrarySnapshot,
+        val etag: String?,
+    )
 
     /** 拉取云端日记（含 isDeleted 软删除条目），云端无则返回 null */
     fun pull(): List<Diary>? {
@@ -85,6 +96,185 @@ class WebDavSync(private val ctx: Context) {
             if (!it.isSuccessful) throw Exception("上传失败 HTTP ${it.code}")
         }
     }
+
+    /** 同步书籍文件、书架目录、软删除记录及最新阅读进度。请在 IO 线程调用。 */
+    fun syncBooks(store: BookStore): BookSyncResult {
+        require(account.isNotBlank()) { "请先配置坚果云账号" }
+        ensureBookDir()
+        val uploadedIds = mutableSetOf<String>()
+        val downloadedIds = mutableSetOf<String>()
+        var lastConflict: Exception? = null
+
+        repeat(3) { attempt ->
+            val remote = pullBookCatalog()
+            val local = store.cloudSnapshot()
+            val localById = local.books.associateBy { it.id }
+            val remoteById = remote?.snapshot?.books?.associateBy { it.id }.orEmpty()
+            val remoteDeleted = remote?.snapshot?.deletedBooks.orEmpty()
+
+            // 云端有、本机没有时先取回原文件和章节文本；之后才能合并目录与进度。
+            remoteById.values.forEach { remoteBook ->
+                val cloudDeletedAt = remoteDeleted[remoteBook.id] ?: 0L
+                val bookActivityAt = maxOf(remoteBook.importedAt, remoteBook.progressUpdatedAt)
+                val localDeletedAt = local.deletedBooks[remoteBook.id] ?: 0L
+                if (cloudDeletedAt >= bookActivityAt || localById.containsKey(remoteBook.id) ||
+                    localDeletedAt >= bookActivityAt) return@forEach
+                val archive = downloadBookArchive(remoteBook.id)
+                try {
+                    store.importBookArchive(archive, expectedBookId = remoteBook.id)
+                    downloadedIds.add(remoteBook.id)
+                } finally {
+                    archive.delete()
+                }
+            }
+
+            // 本机有、云端尚无压缩包时上传一次；正文和原始文件不会随每次进度同步重传。
+            local.books.forEach { localBook ->
+                val activityAt = maxOf(localBook.importedAt, localBook.progressUpdatedAt)
+                val localDeletedAt = local.deletedBooks[localBook.id] ?: 0L
+                val cloudDeletedAt = remoteDeleted[localBook.id] ?: 0L
+                if (localDeletedAt >= activityAt || cloudDeletedAt >= activityAt) return@forEach
+                if (!remoteBookArchiveExists(localBook.id)) {
+                    uploadBookArchive(store, localBook.id)
+                    uploadedIds.add(localBook.id)
+                }
+            }
+
+            val cloudSnapshot = remote?.snapshot ?: BookLibrarySnapshot(emptyList(), emptyMap())
+            val merged = store.mergeCloudSnapshot(cloudSnapshot)
+            try {
+                pushBookCatalog(merged, remote?.etag)
+            } catch (error: Exception) {
+                if (error.message?.contains("书架已被其他设备修改") == true && attempt < 2) {
+                    lastConflict = error
+                    return@repeat
+                }
+                throw error
+            }
+
+            // 先将 tombstone 写入目录，再清掉云端压缩包，避免删除操作被旧设备复活。
+            val activeIds = merged.books.mapTo(mutableSetOf()) { it.id }
+            val formerlyActiveIds = (local.books.map { it.id } + remoteById.keys).toSet()
+            val removedIds = formerlyActiveIds.filterNot(activeIds::contains)
+            removedIds.forEach { id ->
+                if (isSafeBookId(id)) deleteRemoteBookArchive(id)
+            }
+            return BookSyncResult(uploadedIds.size, downloadedIds.size, removedIds.size)
+        }
+        throw lastConflict ?: IllegalStateException("书架同步失败，请重试")
+    }
+
+    private fun pullBookCatalog(): RemoteBookCatalog? {
+        val request = Request.Builder().url(bookCatalogUrl())
+            .header("Authorization", auth()).get().build()
+        client.newCall(request).execute().use { response ->
+            if (response.code == 404) return null
+            if (!response.isSuccessful) throw Exception("拉取书架失败 HTTP ${response.code}")
+            val body = response.body?.string() ?: throw Exception("云端书架目录为空")
+            val root = JSONObject(body)
+            val booksJson = root.optJSONArray("books") ?: JSONArray()
+            val books = (0 until booksJson.length()).mapNotNull { index ->
+                runCatching { Book.fromJson(booksJson.getJSONObject(index)) }
+                    .getOrNull()?.takeIf { isSafeBookId(it.id) && it.chapters.isNotEmpty() }
+            }
+            val deletedJson = root.optJSONObject("deletedBooks") ?: JSONObject()
+            val deleted = mutableMapOf<String, Long>()
+            val keys = deletedJson.keys()
+            while (keys.hasNext()) {
+                val id = keys.next()
+                val time = deletedJson.optLong(id, 0L)
+                if (isSafeBookId(id) && time > 0L) deleted[id] = time
+            }
+            return RemoteBookCatalog(BookLibrarySnapshot(books, deleted), response.header("ETag"))
+        }
+    }
+
+    private fun pushBookCatalog(snapshot: BookLibrarySnapshot, ifMatch: String?) {
+        val root = JSONObject().apply {
+            put("version", 1)
+            put("books", JSONArray().apply { snapshot.books.forEach { put(it.toJson()) } })
+            put("deletedBooks", JSONObject().apply { snapshot.deletedBooks.forEach { (id, at) -> put(id, at) } })
+        }
+        val builder = Request.Builder().url(bookCatalogUrl())
+            .header("Authorization", auth())
+            .put(root.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+        if (ifMatch != null) builder.header("If-Match", ifMatch)
+        client.newCall(builder.build()).execute().use { response ->
+            if (response.code == 412) throw Exception("书架已被其他设备修改，请重试同步")
+            if (!response.isSuccessful) throw Exception("上传书架失败 HTTP ${response.code}")
+        }
+    }
+
+    private fun ensureBookDir() {
+        ensureDir()
+        val request = Request.Builder().url("${booksDirUrl()}/")
+            .header("Authorization", auth()).method("MKCOL", null).build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful && response.code != 405) {
+                throw Exception("创建云端书架目录失败 HTTP ${response.code}")
+            }
+        }
+    }
+
+    private fun remoteBookArchiveExists(bookId: String): Boolean {
+        if (!isSafeBookId(bookId)) return false
+        val request = Request.Builder().url("${booksDirUrl()}/$bookId.zip")
+            .header("Authorization", auth()).head().build()
+        return client.newCall(request).execute().use { response ->
+            when {
+                response.isSuccessful -> true
+                response.code == 404 -> false
+                else -> throw Exception("检查云端书籍失败 HTTP ${response.code}")
+            }
+        }
+    }
+
+    private fun uploadBookArchive(store: BookStore, bookId: String) {
+        if (!isSafeBookId(bookId)) throw IllegalArgumentException("书籍 ID 无效")
+        val archive = File(ctx.cacheDir, "book-sync-$bookId-${UUID.randomUUID()}.zip")
+        try {
+            store.exportBookArchive(bookId, archive)
+            val request = Request.Builder().url("${booksDirUrl()}/$bookId.zip")
+                .header("Authorization", auth())
+                .put(archive.asRequestBody("application/zip".toMediaType())).build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw Exception("上传书籍失败 HTTP ${response.code}")
+            }
+        } finally {
+            archive.delete()
+        }
+    }
+
+    private fun downloadBookArchive(bookId: String): File {
+        if (!isSafeBookId(bookId)) throw IllegalArgumentException("书籍 ID 无效")
+        val request = Request.Builder().url("${booksDirUrl()}/$bookId.zip")
+            .header("Authorization", auth()).get().build()
+        val destination = File(ctx.cacheDir, "book-sync-$bookId-${UUID.randomUUID()}.zip")
+        try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw Exception("下载书籍失败 HTTP ${response.code}")
+                val body = response.body ?: throw Exception("云端书籍文件为空")
+                body.byteStream().use { input -> destination.outputStream().buffered().use(input::copyTo) }
+            }
+            if (destination.length() == 0L) throw Exception("云端书籍文件为空")
+            return destination
+        } catch (error: Exception) {
+            destination.delete()
+            throw error
+        }
+    }
+
+    private fun deleteRemoteBookArchive(bookId: String) {
+        val request = Request.Builder().url("${booksDirUrl()}/$bookId.zip")
+            .header("Authorization", auth()).delete().build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful && response.code != 404) {
+                throw Exception("删除云端书籍失败 HTTP ${response.code}")
+            }
+        }
+    }
+
+    private fun isSafeBookId(id: String): Boolean = id.matches(Regex("[A-Za-z0-9_-]{1,80}"))
 
     /**
      * 获取图片到本地缓存，返回本地 File；失败返回 null。已有且非空直接返回。
@@ -146,11 +336,11 @@ class WebDavSync(private val ctx: Context) {
         var n = 0
         val done = HashSet<String>()
         list.forEach { d ->
-            d.allImageNames.forEach { name ->
-                if (!done.add(name)) return@forEach
+            d.allImageNames.forEach image@ { name ->
+                if (!done.add(name)) return@image
                 val f = ImageStore.localFile(ctx, name)
                 if (f.exists() && f.length() > 0) {
-                    if (!force && existsRemote(name)) return@forEach
+                    if (!force && existsRemote(name)) return@image
                     runCatching {
                         uploadImage(name, f.readBytes()); n++
                     }

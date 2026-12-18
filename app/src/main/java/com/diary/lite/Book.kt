@@ -24,6 +24,8 @@ data class Book(
     val importedAt: Long = System.currentTimeMillis(),
     val lastReadChapter: Int = 0,
     val lastReadOffset: Int = 0,
+    /** Timestamp used to merge the latest reading position from multiple devices. */
+    val progressUpdatedAt: Long = 0,
 ) {
     val chapterCount: Int get() = chapters.size
 
@@ -36,6 +38,7 @@ data class Book(
         put("importedAt", importedAt)
         put("lastReadChapter", lastReadChapter)
         put("lastReadOffset", lastReadOffset)
+        put("progressUpdatedAt", progressUpdatedAt)
         put("chapters", JSONArray().apply {
             chapters.forEach { chapter ->
                 put(JSONObject().apply {
@@ -68,6 +71,7 @@ data class Book(
                 importedAt = json.optLong("importedAt", System.currentTimeMillis()),
                 lastReadChapter = json.optInt("lastReadChapter", 0).coerceAtLeast(0),
                 lastReadOffset = json.optInt("lastReadOffset", 0).coerceAtLeast(0),
+                progressUpdatedAt = json.optLong("progressUpdatedAt", 0).coerceAtLeast(0),
             )
         }
     }
