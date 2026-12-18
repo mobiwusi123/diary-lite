@@ -12,7 +12,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FormatSize
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material3.*
@@ -31,6 +30,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -58,6 +59,8 @@ fun ReaderScreen(
     var noteDraft by remember { mutableStateOf("") }
     var showNoteDialog by remember { mutableStateOf(false) }
     var showTypography by remember { mutableStateOf(false) }
+    var showDiaryPicker by remember { mutableStateOf(false) }
+    var diaryQuery by remember { mutableStateOf("") }
     val renderedContent = remember(diary?.uuid, diary?.content, annotations) {
         buildAnnotatedString {
             append(diary?.content.orEmpty())
@@ -155,17 +158,19 @@ fun ReaderScreen(
                     }
                 }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    if (entries.size > 1) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            entries.take(6).forEach { item ->
-                                val active = item.uuid == diary.uuid
-                                Text(SimpleDateFormat("M/d", Locale.CHINA).format(Date(item.createTime)),
-                                    Modifier.background(if (active) p.primarySoft else Color.Transparent, RoundedCornerShape(16.dp))
-                                        .clickable { selectedUuid = item.uuid }.padding(horizontal = 11.dp, vertical = 6.dp),
-                                    color = if (active) p.primaryDark else p.sub, fontSize = 12.sp)
-                            }
+                    Row(
+                        Modifier.fillMaxWidth().background(p.card).clickable {
+                            diaryQuery = ""
+                            showDiaryPicker = true
+                        }.padding(horizontal = 20.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text("全部日记", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("${entries.size} 篇 · 当前第 ${entries.indexOf(diary) + 1} 篇", color = p.sub, fontSize = 11.sp)
                         }
+                        Text("更换 ›", color = p.primaryDark, fontSize = 13.sp)
                     }
                     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
                         Spacer(Modifier.height(24.dp))
@@ -210,6 +215,84 @@ fun ReaderScreen(
                                     noteSelection = chosen; noteDraft = ""; showNoteDialog = true
                                 }.background(p.primary, RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
                                     color = p.onPrimary, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showDiaryPicker) {
+        val filteredEntries = remember(entries, diaryQuery) {
+            if (diaryQuery.isBlank()) entries else entries.filter {
+                it.content.contains(diaryQuery, ignoreCase = true) ||
+                    it.tag.contains(diaryQuery, ignoreCase = true) ||
+                    it.address.contains(diaryQuery, ignoreCase = true)
+            }
+        }
+        Dialog(
+            onDismissRequest = { showDiaryPicker = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Card(
+                modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 520.dp).fillMaxHeight(0.82f),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = p.card)
+            ) {
+                Column(Modifier.fillMaxSize().padding(20.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("选择日记", color = p.text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                            Text("共 ${entries.size} 篇", color = p.sub, fontSize = 12.sp)
+                        }
+                        TextButton(onClick = { showDiaryPicker = false }) { Text("完成") }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = diaryQuery,
+                        onValueChange = { diaryQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text("搜索日记内容或标签") }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    if (filteredEntries.isEmpty()) {
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Text("没有找到匹配的日记", color = p.sub, fontSize = 13.sp)
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            items(filteredEntries, key = { it.uuid }) { item ->
+                                val active = item.uuid == selectedUuid
+                                Column(
+                                    Modifier.fillMaxWidth().background(
+                                        if (active) p.primarySoft else Color.Transparent,
+                                        RoundedCornerShape(12.dp)
+                                    ).clickable {
+                                        selectedUuid = item.uuid
+                                        showDiaryPicker = false
+                                    }.padding(horizontal = 14.dp, vertical = 12.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            SimpleDateFormat("yyyy年M月d日 · EEEE", Locale.CHINA).format(Date(item.createTime)),
+                                            Modifier.weight(1f), color = if (active) p.primaryDark else p.text,
+                                            fontSize = 13.sp, fontWeight = FontWeight.Medium
+                                        )
+                                        if (active) Text("正在阅读", color = p.primaryDark, fontSize = 10.sp)
+                                    }
+                                    val excerpt = item.content.replace('\n', ' ').trim().ifBlank { "（无文字内容）" }
+                                    Text(
+                                        text = item.tag.takeIf { it.isNotBlank() }?.let { "$it · $excerpt" } ?: excerpt,
+                                        color = p.sub, fontSize = 12.sp, maxLines = 2,
+                                        modifier = Modifier.padding(top = 5.dp)
+                                    )
+                                }
+                                HorizontalDivider(color = p.divider)
                             }
                         }
                     }
