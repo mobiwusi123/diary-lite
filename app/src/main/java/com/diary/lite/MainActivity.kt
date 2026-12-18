@@ -313,7 +313,7 @@ fun DiaryApp(
                                 Column {
                                     Text(
                                         when (screen) {
-                                            Screen.LIST -> "日记"
+                                            Screen.LIST -> "阅记"
                                             Screen.CALENDAR -> "日历"
                                             Screen.STATS -> "统计"
                                         },
