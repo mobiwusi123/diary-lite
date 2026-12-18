@@ -535,7 +535,10 @@ fun DiaryApp(
         onEdit = { target -> showReader = false; editing = target; showEditor = true }
     )
 
-    if (showSettings) SettingsDialog(dav, onDismiss = { showSettings = false; refresh() }, themeMode, onTheme, onImport)
+    if (showSettings) SettingsDialog(
+        dav, onDismiss = { showSettings = false; refresh() }, themeMode, onTheme, onImport,
+        annotationStore = annotationStore, onMsg = { msg = it }
+    )
     if (exportDialog) ExportDialog(diaries, onDismiss = { exportDialog = false }, onMsg = { msg = it })
     colorTarget?.let { target ->
         val start = remember(target.uuid) {

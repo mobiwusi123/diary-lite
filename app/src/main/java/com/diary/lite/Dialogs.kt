@@ -36,6 +36,8 @@ fun SettingsDialog(
     dav: WebDavSync, onDismiss: () -> Unit,
     themeMode: ThemeMode, onTheme: (ThemeMode) -> Unit,
     onImport: (String) -> String = { "" },
+    annotationStore: AnnotationStore? = null,
+    onMsg: (String) -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val p = palette()
@@ -58,6 +60,19 @@ fun SettingsDialog(
                 runCatching {
                     val text = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
                     onImport(text)
+                }.getOrElse { "导入失败：${it.message}" }
+            }
+        }
+    }
+    var annotationResult by remember { mutableStateOf<String?>(null) }
+    val annotationPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null && annotationStore != null) scope.launch {
+            annotationResult = withContext(Dispatchers.IO) {
+                runCatching {
+                    val text = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
+                    val (added, total) = annotationStore.importJson(text)
+                    if (total == 0) "导入失败：不是有效的标注文件"
+                    else "导入完成：新增 $added 条，共 $total 条标注"
                 }.getOrElse { "导入失败：${it.message}" }
             }
         }
@@ -186,6 +201,30 @@ fun SettingsDialog(
                     Text("选择「一本日记」导出的 diary.json，按 uuid 合并，不会覆盖本地较新的日记。导出入口在首页右上角「更多」里。",
                         fontSize = 10.sp, fontFamily = Fonts.cn, color = p.sub, lineHeight = 15.sp)
 
+                    if (annotationStore != null) {
+                        Spacer(Modifier.height(2.dp))
+                        SectionTitle("阅读标注备份")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(
+                                onClick = {
+                                    val json = annotationStore.exportJson()
+                                    if (json == "[]") onMsg("还没有划线或笔记可导出")
+                                    else Share.shareFile(ctx, "annotations.json", json)
+                                },
+                                shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)
+                            ) { Text("导出标注", fontFamily = Fonts.cn, fontSize = 12.sp) }
+                            OutlinedButton(
+                                onClick = { annotationPicker.launch("*/*") },
+                                shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)
+                            ) { Text("导入标注", fontFamily = Fonts.cn, fontSize = 12.sp) }
+                        }
+                        annotationResult?.let {
+                            Text(it, fontSize = 10.sp, fontFamily = Fonts.cn, color = p.primaryDark)
+                        }
+                        Text("划线和笔记独立存 annotations.json，不随 WebDAV 同步。换机前导出、到新机导入即可保留标注。",
+                            fontSize = 10.sp, fontFamily = Fonts.cn, color = p.sub, lineHeight = 15.sp)
+                    }
+
                     Spacer(Modifier.height(4.dp))
                     SectionTitle("外观")
                     Text("主题", fontSize = 12.sp, fontFamily = Fonts.cn, color = palette().sub)
@@ -240,7 +279,7 @@ fun SettingsDialog(
 
                     Spacer(Modifier.height(4.dp))
                     SectionTitle("关于")
-                    Text("Diary Lite 1.7 · 本地优先，只同步到你自己的 WebDAV。\n删除是软删除，多端同步时能正确传播。",
+                    Text("阅记 Lite 1.9 · 本地优先，只同步到你自己的 WebDAV。\n删除是软删除，多端同步时能正确传播。",
                         fontSize = 10.sp, fontFamily = Fonts.cn, color = palette().sub, lineHeight = 16.sp)
                     TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                         Text("关闭", fontFamily = Fonts.cn, fontSize = 12.sp, color = palette().sub)
