@@ -102,6 +102,31 @@ object Share {
         ctx.startActivity(Intent.createChooser(i, title))
     }
 
+    /** 文本 + 图片一起分享（图片走 FileProvider，最多 10 张） */
+    fun shareWithImages(ctx: Context, title: String, text: String, list: List<Diary>) {
+        val files = list.flatMap { it.allImageNames }.distinct()
+            .mapNotNull { n -> ImageStore.localFile(ctx, n).takeIf { it.exists() && it.length() > 0 } }
+            .take(10)
+        if (files.isEmpty()) { shareText(ctx, title, text); return }
+        val uris = ArrayList<android.net.Uri>()
+        files.forEach { f ->
+            runCatching {
+                val d = File(ctx.cacheDir, "share_imgs").apply { mkdirs() }
+                val copy = File(d, f.name)
+                if (!copy.exists()) f.copyTo(copy, overwrite = true)
+                uris.add(FileProvider.getUriForFile(ctx, "com.diary.lite.fileprovider", copy))
+            }
+        }
+        val i = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = "image/jpeg"
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            putExtra(Intent.EXTRA_TEXT, text)
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        ctx.startActivity(Intent.createChooser(i, title))
+    }
+
     fun copyText(ctx: Context, text: String) {
         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("日记", text))

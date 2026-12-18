@@ -1731,7 +1731,7 @@ fun ExportDialog(diaries: List<Diary>, onDismiss: () -> Unit, onMsg: (String) ->
                                 val text = Share.many(list)
                                 if (kind == "json") Share.shareText(ctx, "diary.json", Share.json(list))
                                 else if (kind == "csv") Share.shareText(ctx, "diary.csv", Share.csv(list))
-                                else Share.shareText(ctx, "我的日记", text)
+                                else Share.shareWithImages(ctx, "我的日记", text, list)
                                 onDismiss()
                             },
                             shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f)
