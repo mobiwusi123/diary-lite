@@ -132,6 +132,9 @@ fun DiaryApp(
     var calSelectedDay by remember { mutableStateOf<Long?>(null) } // 点日历某天 -> 回到列表看那天
     var exportDialog by remember { mutableStateOf(false) }
     var colorTarget by remember { mutableStateOf<Diary?>(null) }
+    var showReader by remember { mutableStateOf(false) }
+    var readerInitialUuid by remember { mutableStateOf<String?>(null) }
+    val annotationStore = remember { AnnotationStore(ctx) }
     val scope = rememberCoroutineScope()
 
     fun refresh() { diaries = store.load().sortedByDescending { it.createTime } }
@@ -213,6 +216,7 @@ fun DiaryApp(
             val all = withContext(Dispatchers.IO) {
                 val list = store.loadAll().map { if (it.uuid == target.uuid) it.softDelete() else it }
                 store.save(list)
+                annotationStore.removeDiary(target.uuid)
                 // 本地图片缓存清理（云端图留着无妨，软删除标记会传播）
                 (target.allImageNames).forEach { ImageStore.delete(ctx, it) }
                 list
@@ -332,8 +336,11 @@ fun DiaryApp(
                                     Icon(Icons.Default.Close, "清除")
                                 }
                             } else {
-                                IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, "搜索") }
-                                IconButton(onClick = {
+                                 IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, "搜索") }
+                                 IconButton(onClick = { readerInitialUuid = null; showReader = true }) {
+                                     Icon(Icons.Default.MenuBook, "阅读")
+                                 }
+                                 IconButton(onClick = {
                                     screen = when (screen) {
                                         Screen.LIST -> Screen.CALENDAR
                                         Screen.CALENDAR -> Screen.STATS
@@ -361,6 +368,11 @@ fun DiaryApp(
                                             text = { Text("写新日记", fontFamily = Fonts.cn, fontSize = 14.sp) },
                                             leadingIcon = { Icon(Icons.Default.Add, null, tint = p.primary) },
                                             onClick = { menuExpanded = false; editing = null; showEditor = true }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("阅读", fontFamily = Fonts.cn, fontSize = 14.sp) },
+                                            leadingIcon = { Icon(Icons.Default.MenuBook, null, tint = p.primary) },
+                                            onClick = { menuExpanded = false; readerInitialUuid = null; showReader = true }
                                         )
                                         DropdownMenuItem(
                                             text = { Text("导出 / 分享", fontFamily = Fonts.cn, fontSize = 14.sp) },
@@ -470,6 +482,11 @@ fun DiaryApp(
         onSaved = { d, imgsChanged ->
             val list = store.loadAll().toMutableList()
             val i = list.indexOfFirst { it.uuid == d.uuid }
+            // 正文编辑后平移划线锚点；原文被删掉的划线会在存储层丢弃
+            val old = editing?.content ?: ""
+            var prefix = 0
+            while (prefix < minOf(old.length, d.content.length) && old[prefix] == d.content[prefix]) prefix++
+            annotationStore.onContentEdited(d.uuid, d.content, prefix, d.content.length - prefix)
             if (i >= 0) list[i] = d else list.add(d)
             store.save(list); refresh(); showEditor = false
             // 保存后自动把图片和日记传到云端（配置了账号才传）
@@ -505,9 +522,18 @@ fun DiaryApp(
             onShare = { Share.shareText(ctx, "分享日记", Share.one(d)) },
             onCopy = { Share.copyText(ctx, Share.one(d)); msg = "已复制到剪贴板" },
             onColor = { colorTarget = d },
-            onSyncStatus = { msg = it }
+            onSyncStatus = { msg = it },
+            onRead = { target -> detail = null; readerInitialUuid = target.uuid; showReader = true }
         )
     }
+
+    if (showReader) ReaderScreen(
+        diaries = diaries,
+        annotationStore = annotationStore,
+        initialDiaryUuid = readerInitialUuid,
+        onDismiss = { showReader = false },
+        onEdit = { target -> showReader = false; editing = target; showEditor = true }
+    )
 
     if (showSettings) SettingsDialog(dav, onDismiss = { showSettings = false; refresh() }, themeMode, onTheme, onImport)
     if (exportDialog) ExportDialog(diaries, onDismiss = { exportDialog = false }, onMsg = { msg = it })
@@ -1181,6 +1207,7 @@ fun DetailScreen(
     onShare: () -> Unit = {}, onCopy: () -> Unit = {},
     onColor: () -> Unit = {},
     onSyncStatus: (String) -> Unit = {},
+    onRead: (Diary) -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val p = palette()
@@ -1218,6 +1245,7 @@ fun DetailScreen(
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = Color.White)
                         }
                         Text(full, Modifier.weight(1f), fontSize = 13.sp, color = Color.White, fontFamily = Fonts.cn)
+                        IconButton(onClick = { onRead(d) }) { Icon(Icons.Default.MenuBook, "阅读", tint = Color.White) }
                         IconButton(onClick = onShare) { Icon(Icons.Default.Share, "分享", tint = Color.White) }
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "更多", tint = Color.White) }
@@ -1226,6 +1254,11 @@ fun DetailScreen(
                                     text = { Text("编辑", fontFamily = Fonts.cn, fontSize = 13.sp) },
                                     leadingIcon = { Icon(Icons.Default.Edit, null, tint = p.primary, modifier = Modifier.size(18.dp)) },
                                     onClick = { menu = false; onEdit(d) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("阅读此篇", fontFamily = Fonts.cn, fontSize = 13.sp) },
+                                    leadingIcon = { Icon(Icons.Default.MenuBook, null, tint = p.primary, modifier = Modifier.size(18.dp)) },
+                                    onClick = { menu = false; onRead(d) }
                                 )
                                 DropdownMenuItem(
                                     text = { Text("复制文字", fontFamily = Fonts.cn, fontSize = 13.sp) },
