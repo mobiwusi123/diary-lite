@@ -97,15 +97,23 @@ object Annotations {
     }
 
     /**
-     * 正文在 from 处插入了 insert 个字符后，平移其后所有标注的区间。
-     * 供日记编辑器保存后调用，避免正文编辑导致划线错位。
+     * 正文在 [from, from + removedLength) 范围被替换为 insertLength 个字符后，
+     * 平移编辑区域之后的标注，并丢弃与编辑区域相交的标注。
      */
-    fun shiftAfterEdit(list: List<Annotation>, from: Int, insertLength: Int): List<Annotation> {
-        if (insertLength == 0) return list
-        return list.map { a ->
-            val deltaEnd = if (a.end >= from) insertLength else 0
-            val deltaStart = if (a.start >= from) insertLength else 0
-            a.copy(start = a.start + deltaStart, end = a.end + deltaEnd)
+    fun shiftAfterEdit(
+        list: List<Annotation>,
+        from: Int,
+        removedLength: Int,
+        insertLength: Int
+    ): List<Annotation> {
+        val oldEnd = from + removedLength
+        val delta = insertLength - removedLength
+        return list.mapNotNull { a ->
+            when {
+                a.end <= from -> a
+                a.start >= oldEnd -> a.copy(start = a.start + delta, end = a.end + delta)
+                else -> null
+            }
         }
     }
 

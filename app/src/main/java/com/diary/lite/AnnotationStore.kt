@@ -1,9 +1,11 @@
 package com.diary.lite
 
 import android.content.Context
+import android.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 
 /**
  * 阅读标注的本地存储 —— filesDir/annotations.json。
@@ -14,12 +16,12 @@ import java.io.File
 class AnnotationStore(private val ctx: Context) {
 
     private val file: File get() = File(ctx.filesDir, "annotations.json")
-    private val tmp: File get() = File(ctx.filesDir, "annotations.json.tmp")
+    private val atomicFile: AtomicFile get() = AtomicFile(file)
 
     fun loadAll(): List<Annotation> {
-        if (!file.exists()) return emptyList()
         return runCatching {
-            val root = JSONObject(file.readText())
+            val text = atomicFile.openRead().bufferedReader().use { it.readText() }
+            val root = JSONObject(text)
             val arr = JSONArray(root.optString("annotations", "[]"))
             (0 until arr.length()).map { Annotation.fromJson(arr.getJSONObject(it)) }
         }.getOrElse { emptyList() }
@@ -28,7 +30,7 @@ class AnnotationStore(private val ctx: Context) {
     fun forDiary(diaryUuid: String): List<Annotation> =
         loadAll().filter { it.diaryUuid == diaryUuid }.sortedBy { it.start }
 
-    /** 整份覆盖写（原子：先写 tmp 再 rename） */
+    /** 整份覆盖写，交给 AtomicFile 处理崩溃恢复和原子替换。 */
     fun save(list: List<Annotation>) {
         val arr = JSONArray()
         list.sortedBy { it.start }.forEach { arr.put(it.toJson()) }
@@ -36,9 +38,16 @@ class AnnotationStore(private val ctx: Context) {
             put("annotations", arr.toString())
             put("version", 1)
         }
-        tmp.writeText(root.toString())
-        if (file.exists()) file.delete()
-        tmp.renameTo(file)
+        val atomic = atomicFile
+        var stream: FileOutputStream? = null
+        try {
+            stream = atomic.startWrite()
+            stream.write(root.toString().toByteArray(Charsets.UTF_8))
+            atomic.finishWrite(stream)
+        } catch (e: Exception) {
+            stream?.let(atomic::failWrite)
+            throw e
+        }
     }
 
     /** 新增一条划线/笔记，返回新增后的对象（带生成好的 id） */
@@ -66,15 +75,26 @@ class AnnotationStore(private val ctx: Context) {
         save(loadAll().filterNot { it.diaryUuid == diaryUuid })
     }
 
-    /** 某篇正文被编辑后：平移锚点 + 丢弃原文快照已对不上的标注 */
-    fun onContentEdited(diaryUuid: String, newContent: String, from: Int, inserted: Int) {
-        val list = loadAll().map { a ->
-            if (a.diaryUuid == diaryUuid) {
-                val shifted = Annotations.shiftAfterEdit(listOf(a), from, inserted).first()
-                if (Annotations.isAnchorValid(shifted, newContent)) shifted else null
-            } else a
-        }.filterNotNull()
-        save(list)
+    /** 某篇正文被编辑后：保留编辑区之前的标注，平移之后的锚点并丢弃相交标注。 */
+    fun onContentEdited(diaryUuid: String, oldContent: String, newContent: String) {
+        if (oldContent == newContent) return
+
+        var from = 0
+        while (from < minOf(oldContent.length, newContent.length) && oldContent[from] == newContent[from]) from++
+        var oldEnd = oldContent.length
+        var newEnd = newContent.length
+        while (oldEnd > from && newEnd > from && oldContent[oldEnd - 1] == newContent[newEnd - 1]) {
+            oldEnd--
+            newEnd--
+        }
+
+        val removedLength = oldEnd - from
+        val insertLength = newEnd - from
+        val existing = loadAll()
+        val edited = existing.filter { it.diaryUuid == diaryUuid }
+        val shifted = Annotations.shiftAfterEdit(edited, from, removedLength, insertLength)
+            .filter { Annotations.isAnchorValid(it, newContent) }
+        save(existing.filterNot { it.diaryUuid == diaryUuid } + shifted)
     }
 
     /** 导出为可备份/合并的 JSON 字符串 */

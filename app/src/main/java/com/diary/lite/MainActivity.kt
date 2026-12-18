@@ -482,11 +482,9 @@ fun DiaryApp(
         onSaved = { d, imgsChanged ->
             val list = store.loadAll().toMutableList()
             val i = list.indexOfFirst { it.uuid == d.uuid }
-            // 正文编辑后平移划线锚点；原文被删掉的划线会在存储层丢弃
+            // 正文编辑后按实际替换区间平移划线锚点；与改动相交的标注会被移除
             val old = editing?.content ?: ""
-            var prefix = 0
-            while (prefix < minOf(old.length, d.content.length) && old[prefix] == d.content[prefix]) prefix++
-            annotationStore.onContentEdited(d.uuid, d.content, prefix, d.content.length - prefix)
+            annotationStore.onContentEdited(d.uuid, old, d.content)
             if (i >= 0) list[i] = d else list.add(d)
             store.save(list); refresh(); showEditor = false
             // 保存后自动把图片和日记传到云端（配置了账号才传）
