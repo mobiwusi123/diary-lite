@@ -1,7 +1,9 @@
 package com.diary.lite
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -77,9 +79,10 @@ fun BookReaderScreen(
     var chapterIndex by remember(book.id) { mutableIntStateOf(initialChapter) }
     var textSize by remember(book.id) { mutableFloatStateOf(readerPrefs.getFloat("textSize", 20f)) }
     var lineSpacing by remember(book.id) { mutableFloatStateOf(readerPrefs.getFloat("lineSpacing", 1.85f)) }
+    val systemDark = isSystemInDarkTheme()
     var pageTheme by remember {
         mutableStateOf(runCatching { BookPageTheme.valueOf(readerPrefs.getString("theme", "WHITE")!!) }
-            .getOrDefault(BookPageTheme.WHITE))
+            .getOrDefault(if (systemDark) BookPageTheme.DARK else BookPageTheme.WHITE))
     }
     var chromeVisible by remember(book.id) { mutableStateOf(true) }
     var showContents by remember { mutableStateOf(false) }
@@ -116,15 +119,26 @@ fun BookReaderScreen(
         BookPageTheme.NIGHT -> Color(0xFFE0DED8)
         BookPageTheme.DARK -> Color(0xFFE6E1D7)
     }
-    val dialogSurface = pageBackground
+    // 强调色：纸白/护眼用墨青，夜间/深色用柔和的浅青，保证深色下不刺眼
+    val pageAccent = if (pageTheme == BookPageTheme.WHITE || pageTheme == BookPageTheme.SEPIA)
+        Color(0xFF118A6E) else Color(0xFF8FD3C4)
+    // 弹窗面：纸白/护眼用纯白或近白卡面，夜间/深色用比底略亮的卡片面，层次更清楚
+    val dialogSurface = when (pageTheme) {
+        BookPageTheme.WHITE -> Color(0xFFFFFFFF)
+        BookPageTheme.SEPIA -> Color(0xFFFBF6EC)
+        BookPageTheme.NIGHT -> Color(0xFF2E323A)
+        BookPageTheme.DARK -> Color(0xFF1C1F24)
+    }
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     var progressReady by remember(book.id, chapterIndex) { mutableStateOf(false) }
+    val chapterCountSafe = chapterCount.coerceAtLeast(1)
     val scrollFraction = if (scrollState.maxValue <= 0) 0f else
-        scrollState.value.toFloat() / scrollState.maxValue
-    val bookPercent = if (chapterCount == 0) 0 else
-        (((chapterIndex + scrollFraction) * 100f) / chapterCount).toInt().coerceIn(0, 100)
-    val sliderProgress = if (dragProgress >= 0f) dragProgress else bookPercent / 100f
+        (scrollState.value.toFloat() / scrollState.maxValue).coerceIn(0f, 1f)
+    // 全书真实阅读比例：第 1 章开头 0%，最后一章读完 100%
+    val bookFraction = ((chapterIndex + scrollFraction) / chapterCountSafe).coerceIn(0f, 1f)
+    val bookPercent = (bookFraction * 100).toInt().coerceIn(0, 100)
+    val sliderProgress = if (dragProgress >= 0f) dragProgress else bookFraction
     fun currentCharOffset(): Int = if (scrollState.maxValue <= 0) 0 else
         (chapterText.length * scrollState.value.toFloat() / scrollState.maxValue)
             .toInt().coerceIn(0, chapterText.length)
@@ -243,6 +257,15 @@ fun BookReaderScreen(
             ) {
                 Column(Modifier.fillMaxWidth().background(pageBackground)) {
                     HorizontalDivider(color = pageText.copy(alpha = 0.08f))
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 0.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("第 ${chapterIndex + 1} 章 / 共 $chapterCount 章",
+                            color = pageText.copy(alpha = 0.62f), fontSize = 11.sp)
+                        Text("全书 $bookPercent%", color = pageAccent, fontSize = 11.sp)
+                    }
                     Slider(
                         value = sliderProgress.coerceIn(0f, 1f),
                         onValueChange = { progress ->
@@ -261,8 +284,8 @@ fun BookReaderScreen(
                         },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp).height(28.dp),
                         colors = SliderDefaults.colors(
-                            thumbColor = pageText.copy(alpha = 0.82f),
-                            activeTrackColor = pageText.copy(alpha = 0.56f),
+                            thumbColor = pageAccent,
+                            activeTrackColor = pageAccent,
                             inactiveTrackColor = pageText.copy(alpha = 0.16f),
                         ),
                     )
@@ -274,7 +297,8 @@ fun BookReaderScreen(
                         TextButton(onClick = { if (chapterIndex > 0) chapterIndex-- }, enabled = chapterIndex > 0) {
                             Text("上一章", color = pageText.copy(alpha = if (chapterIndex > 0) 0.8f else 0.35f))
                         }
-                        Text("第 ${chapterIndex + 1} 章 · $bookPercent%", color = pageText.copy(alpha = 0.62f), fontSize = 11.sp)
+                        Text(book.chapters.getOrNull(chapterIndex)?.title.orEmpty().take(12),
+                            color = pageText.copy(alpha = 0.5f), fontSize = 11.sp, maxLines = 1)
                         TextButton(onClick = { if (chapterIndex < chapterCount - 1) chapterIndex++ },
                             enabled = chapterIndex < chapterCount - 1) {
                             Text("下一章", color = pageText.copy(alpha = if (chapterIndex < chapterCount - 1) 0.8f else 0.35f))
@@ -298,23 +322,30 @@ fun BookReaderScreen(
             Box(Modifier.fillMaxSize().padding(padding)) {
                 Column(
                     Modifier.fillMaxSize().verticalScroll(scrollState)
-                        .padding(horizontal = 27.dp, vertical = 25.dp),
+                        .padding(horizontal = 28.dp, vertical = 22.dp),
                 ) {
                     Text(
                         "${chapterIndex + 1} / $chapterCount",
                         color = pageText.copy(alpha = 0.48f),
-                        fontSize = 11.sp,
-                        letterSpacing = 1.2.sp,
+                        fontSize = 12.sp,
+                        letterSpacing = 1.6.sp,
+                        fontWeight = FontWeight.Medium,
                     )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(14.dp))
                     Text(
                         book.chapters[chapterIndex].title,
                         color = pageText,
-                        fontSize = 21.sp,
-                        lineHeight = 30.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 24.sp,
+                        lineHeight = 34.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.3.sp,
                     )
-                    Spacer(Modifier.height(30.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Box(
+                        Modifier.width(26.dp).height(3.dp)
+                            .background(pageAccent.copy(alpha = 0.9f), RoundedCornerShape(2.dp))
+                    )
+                    Spacer(Modifier.height(28.dp))
                     BasicTextField(
                         value = fieldValue,
                         onValueChange = { fieldValue = TextFieldValue(renderedContent, selection = it.selection) },
@@ -363,7 +394,21 @@ fun BookReaderScreen(
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
                     )
-                    Spacer(Modifier.height(100.dp))
+                    if (chapterIndex < chapterCount - 1) {
+                        Spacer(Modifier.height(18.dp))
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = pageAccent.copy(alpha = 0.10f),
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        ) {
+                            Text(
+                                "下一章 →",
+                                Modifier.clickable { chapterIndex++ }.padding(horizontal = 26.dp, vertical = 11.dp),
+                                color = pageAccent, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(110.dp))
                 }
                 if (selected != null) {
                     val selectionBar = if (pageTheme == BookPageTheme.WHITE || pageTheme == BookPageTheme.SEPIA) Color(0xFF292929) else Color(0xFFE8E5DD)
@@ -394,7 +439,7 @@ fun BookReaderScreen(
                                 noteSelection = selected
                                 noteDraft = ""
                                 showNoteEditor = true
-                            }.background(p.primary, RoundedCornerShape(18.dp)).padding(horizontal = 15.dp, vertical = 8.dp),
+                            }.background(pageAccent, RoundedCornerShape(18.dp)).padding(horizontal = 15.dp, vertical = 8.dp),
                             color = p.onPrimary,
                             fontSize = 13.sp,
                         )
@@ -443,9 +488,9 @@ fun BookReaderScreen(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = pageText,
                         unfocusedTextColor = pageText,
-                        focusedBorderColor = p.primary,
+                        focusedBorderColor = pageAccent,
                         unfocusedBorderColor = pageText.copy(alpha = 0.34f),
-                        focusedLabelColor = p.primary,
+                        focusedLabelColor = pageAccent,
                         unfocusedLabelColor = pageText.copy(alpha = 0.62f),
                     ),
                 )
@@ -508,12 +553,12 @@ fun BookReaderScreen(
                             Modifier.fillMaxWidth().clickable {
                                 chapterIndex = index
                                 showContents = false
-                            }.background(if (active) p.primary.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(10.dp))
+                            }.background(if (active) pageAccent.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(10.dp))
                                 .padding(horizontal = 12.dp, vertical = 13.dp),
                         ) {
                             Text(
                                 book.chapters[index].title,
-                                color = if (active) p.primary else pageText,
+                                color = if (active) pageAccent else pageText,
                                 fontSize = 14.sp,
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                             )
@@ -573,40 +618,89 @@ fun BookReaderScreen(
         }
     }
 
-    if (showSettings) MaterialTheme(
-        colorScheme = MaterialTheme.colorScheme.copy(surface = dialogSurface, onSurface = pageText),
-    ) { AlertDialog(
+    if (showSettings) Dialog(
         onDismissRequest = { showSettings = false },
-        title = { Text("阅读设置") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("字号 ${textSize.toInt()}", color = pageText)
-                Slider(value = textSize, onValueChange = { textSize = it }, valueRange = 16f..30f, steps = 6)
-                Text("行距 ${"%.2f".format(lineSpacing)}", color = pageText)
-                Slider(value = lineSpacing, onValueChange = { lineSpacing = it }, valueRange = 1.45f..2.2f, steps = 14)
-                Text("页面底色", color = pageText)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf(
-                        BookPageTheme.WHITE to "纸白",
-                        BookPageTheme.SEPIA to "护眼",
-                        BookPageTheme.NIGHT to "夜间",
-                        BookPageTheme.DARK to "深色",
-                    ).chunked(2).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { (theme, label) ->
-                                FilterChip(
-                                    selected = pageTheme == theme,
-                                    onClick = { setReaderTheme(theme) },
-                                    label = { Text(label, fontSize = 11.sp) },
-                                )
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            Card(
+                Modifier.fillMaxWidth().widthIn(max = 560.dp),
+                shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                colors = CardDefaults.cardColors(containerColor = dialogSurface),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("阅读设置", Modifier.weight(1f), color = pageText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text("完成", color = pageAccent, fontSize = 13.sp,
+                            modifier = Modifier.clickable { showSettings = false }.padding(6.dp))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    // 页面底色：四个色块（纸白/护眼/夜间/深色）
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            listOf(
+                                BookPageTheme.WHITE to "纸白",
+                                BookPageTheme.SEPIA to "护眼",
+                                BookPageTheme.NIGHT to "夜间",
+                                BookPageTheme.DARK to "深色",
+                            ).forEach { (theme, label) ->
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Box(
+                                        Modifier.size(38.dp).background(
+                                            when (theme) {
+                                                BookPageTheme.WHITE -> Color(0xFFFFFFFF)
+                                                BookPageTheme.SEPIA -> Color(0xFFF2E8D6)
+                                                BookPageTheme.NIGHT -> Color(0xFF25282E)
+                                                BookPageTheme.DARK -> Color(0xFF111315)
+                                            },
+                                            RoundedCornerShape(10.dp)
+                                        ).border(
+                                            width = if (pageTheme == theme) 2.dp else 1.dp,
+                                            color = if (pageTheme == theme) pageAccent else pageText.copy(alpha = 0.25f),
+                                            shape = RoundedCornerShape(10.dp)
+                                        ).clickable { setReaderTheme(theme) }
+                                    )
+                                    Spacer(Modifier.height(5.dp))
+                                    Text(label, color = if (pageTheme == theme) pageAccent else pageText.copy(alpha = 0.7f),
+                                        fontSize = 10.sp)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("A−", color = pageText.copy(alpha = 0.75f), fontSize = 13.sp,
+                                    modifier = Modifier.clickable { textSize = (textSize - 1f).coerceIn(16f, 30f) }.padding(6.dp))
+                                Text("${textSize.toInt()}", color = pageText, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 8.dp))
+                                Text("A+", color = pageText.copy(alpha = 0.75f), fontSize = 15.sp,
+                                    modifier = Modifier.clickable { textSize = (textSize + 1f).coerceIn(16f, 30f) }.padding(6.dp))
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("行距", color = pageText.copy(alpha = 0.75f), fontSize = 12.sp)
+                                Text("−", color = pageText.copy(alpha = 0.75f), fontSize = 14.sp,
+                                    modifier = Modifier.clickable { lineSpacing = (lineSpacing - 0.1f).coerceIn(1.45f, 2.2f) }.padding(6.dp))
+                                Text("+", color = pageText.copy(alpha = 0.75f), fontSize = 14.sp,
+                                    modifier = Modifier.clickable { lineSpacing = (lineSpacing + 0.1f).coerceIn(1.45f, 2.2f) }.padding(6.dp))
                             }
                         }
                     }
+                    Spacer(Modifier.height(10.dp))
+                    HorizontalDivider(color = pageText.copy(alpha = 0.08f))
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("当前：${when (pageTheme) {
+                            BookPageTheme.WHITE -> "纸白"
+                            BookPageTheme.SEPIA -> "护眼"
+                            BookPageTheme.NIGHT -> "夜间"
+                            BookPageTheme.DARK -> "深色"
+                        }}", color = pageText.copy(alpha = 0.5f), fontSize = 11.sp)
+                        Text("字号 ${textSize.toInt()} · 行距 ${"%.2f".format(lineSpacing)}", color = pageText.copy(alpha = 0.5f), fontSize = 11.sp)
+                    }
+                    Spacer(Modifier.height(4.dp))
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = { showSettings = false }) { Text("完成", color = pageText) } },
-    ) }
+        }
+    }
 
     if (showNoteEditor && noteSelection != null) MaterialTheme(
         colorScheme = MaterialTheme.colorScheme.copy(surface = dialogSurface, onSurface = pageText),
@@ -625,9 +719,9 @@ fun BookReaderScreen(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = pageText,
                         unfocusedTextColor = pageText,
-                        focusedBorderColor = p.primary,
+                        focusedBorderColor = pageAccent,
                         unfocusedBorderColor = pageText.copy(alpha = 0.34f),
-                        focusedLabelColor = p.primary,
+                        focusedLabelColor = pageAccent,
                         unfocusedLabelColor = pageText.copy(alpha = 0.62f),
                     ),
                 )
