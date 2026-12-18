@@ -134,7 +134,10 @@ fun DiaryApp(
     var colorTarget by remember { mutableStateOf<Diary?>(null) }
     var showReader by remember { mutableStateOf(false) }
     var readerInitialUuid by remember { mutableStateOf<String?>(null) }
+    var showShelf by remember { mutableStateOf(false) }
+    var readerBook by remember { mutableStateOf<Book?>(null) }
     val annotationStore = remember { AnnotationStore(ctx) }
+    val bookshelfStore = remember { BookStore(ctx) }
     val scope = rememberCoroutineScope()
 
     fun refresh() { diaries = store.load().sortedByDescending { it.createTime } }
@@ -340,6 +343,9 @@ fun DiaryApp(
                                  IconButton(onClick = { readerInitialUuid = null; showReader = true }) {
                                      Icon(Icons.Default.MenuBook, "阅读")
                                  }
+                                 IconButton(onClick = { showShelf = true }) {
+                                     Icon(Icons.Default.LibraryBooks, "书架")
+                                 }
                                  IconButton(onClick = {
                                     screen = when (screen) {
                                         Screen.LIST -> Screen.CALENDAR
@@ -373,6 +379,11 @@ fun DiaryApp(
                                             text = { Text("阅读", fontFamily = Fonts.cn, fontSize = 14.sp) },
                                             leadingIcon = { Icon(Icons.Default.MenuBook, null, tint = p.primary) },
                                             onClick = { menuExpanded = false; readerInitialUuid = null; showReader = true }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("书架", fontFamily = Fonts.cn, fontSize = 14.sp) },
+                                            leadingIcon = { Icon(Icons.Default.LibraryBooks, null, tint = p.primary) },
+                                            onClick = { menuExpanded = false; showShelf = true }
                                         )
                                         DropdownMenuItem(
                                             text = { Text("导出 / 分享", fontFamily = Fonts.cn, fontSize = 14.sp) },
@@ -532,6 +543,21 @@ fun DiaryApp(
         onDismiss = { showReader = false },
         onEdit = { target -> showReader = false; editing = target; showEditor = true }
     )
+
+    if (showShelf) BookShelfScreen(
+        bookStore = bookshelfStore,
+        annotationStore = annotationStore,
+        onBack = { showShelf = false },
+        onOpenBook = { book -> readerBook = book }
+    )
+    readerBook?.let { book ->
+        BookReaderScreen(
+            book = book,
+            bookStore = bookshelfStore,
+            annotationStore = annotationStore,
+            onDismiss = { readerBook = null }
+        )
+    }
 
     if (showSettings) SettingsDialog(
         dav, onDismiss = { showSettings = false; refresh() }, themeMode, onTheme, onImport,
