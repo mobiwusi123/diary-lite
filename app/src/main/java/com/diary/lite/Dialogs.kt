@@ -279,7 +279,7 @@ fun SettingsDialog(
 
                     Spacer(Modifier.height(4.dp))
                     SectionTitle("关于")
-                    Text("阅记 2.1 · 本地优先，只同步到你自己的 WebDAV。\n删除是软删除，多端同步时能正确传播。",
+                    Text("阅记 2.2 · 本地优先，只同步到你自己的 WebDAV。\n删除是软删除，多端同步时能正确传播。",
                         fontSize = 10.sp, fontFamily = Fonts.cn, color = palette().sub, lineHeight = 16.sp)
                     TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                         Text("关闭", fontFamily = Fonts.cn, fontSize = 12.sp, color = palette().sub)

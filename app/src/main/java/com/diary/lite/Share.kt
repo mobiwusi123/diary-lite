@@ -99,7 +99,7 @@ object Share {
             putExtra(Intent.EXTRA_SUBJECT, title)
             putExtra(Intent.EXTRA_TEXT, text)
         }
-        ctx.startActivity(Intent.createChooser(i, title))
+        ctx.startActivity(Intent.createChooser(i, ctx.getString(R.string.app_name)))
     }
 
     /** 文本 + 图片一起分享（图片走 FileProvider，最多 10 张） */
@@ -124,7 +124,7 @@ object Share {
             putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        ctx.startActivity(Intent.createChooser(i, title))
+        ctx.startActivity(Intent.createChooser(i, ctx.getString(R.string.app_name)))
     }
 
     fun copyText(ctx: Context, text: String) {
@@ -148,6 +148,6 @@ object Share {
             putExtra(Intent.EXTRA_SUBJECT, fileName)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        ctx.startActivity(Intent.createChooser(i, "导出 $fileName"))
+        ctx.startActivity(Intent.createChooser(i, ctx.getString(R.string.app_name)))
     }
 }
