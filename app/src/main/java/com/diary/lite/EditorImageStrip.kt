@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -38,9 +39,13 @@ fun EditorImageStrip(
     names: List<String>,
     onAdd: (List<String>) -> Unit,
     onRemove: (String) -> Unit,
+    dav: WebDavSync? = null,
+    autoUpload: Boolean = true,
 ) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     var preview by remember { mutableStateOf<String?>(null) }
+    var uploaded by remember { mutableStateOf<Set<String>>(emptySet()) }
     var pending by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var importing by remember { mutableStateOf(false) }
 
@@ -65,6 +70,15 @@ fun EditorImageStrip(
         importing = false
         if (added.isNotEmpty()) onAdd(added)
         pending = emptyList()
+        // 新导入的图片：保存日记后自动上云；这里先做后台预上传
+        if (autoUpload && dav != null && dav.account.isNotEmpty()) {
+            added.forEach { n ->
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) { dav.uploadImageQuiet(n) }
+                    if (ok) uploaded = uploaded + n
+                }
+            }
+        }
     }
 
     Column {
@@ -74,6 +88,22 @@ fun EditorImageStrip(
                     Thumb(name) { preview = name }
                     if (importing) {
                         Box(Modifier.matchParentSize().clip(RoundedCornerShape(10.dp)).background(Color(0x66000000)))
+                    }
+                    // 上传状态角标：已上云显示勾，未上云显示云上传图标
+                    if (dav != null) {
+                        val isUp = uploaded.contains(name)
+                        Box(
+                            Modifier.align(Alignment.BottomStart).padding(3.dp).size(16.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (isUp) C_PRIMARY else Color(0x99000000)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                if (isUp) Icons.Default.CloudDone else Icons.Default.CloudUpload,
+                                if (isUp) "已上传" else "待上传",
+                                tint = Color.White, modifier = Modifier.size(10.dp)
+                            )
+                        }
                     }
                     Box(
                         Modifier.align(Alignment.TopEnd).size(20.dp)

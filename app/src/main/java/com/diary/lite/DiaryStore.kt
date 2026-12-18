@@ -16,15 +16,18 @@ class DiaryStore(private val ctx: Context) {
 
     private val file: File get() = File(ctx.filesDir, "diary.json")
 
-    fun load(): List<Diary> {
+    /** 含已删除条目（软删除标记保留，供多端合并用） */
+    fun loadAll(): List<Diary> {
         if (!file.exists()) return emptyList()
         return runCatching {
             val root = org.json.JSONObject(file.readText())
             val arr = JSONArray(root.optString("json", "[]"))
             (0 until arr.length()).map { Diary.fromJson(arr.getJSONObject(it)) }
-                .filter { !it.isDeleted }
         }.getOrElse { emptyList() }
     }
+
+    /** 只返回未删除的日记 */
+    fun load(): List<Diary> = loadAll().filter { !it.isDeleted }
 
     fun save(list: List<Diary>) {
         val arr = JSONArray()

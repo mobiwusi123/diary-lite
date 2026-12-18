@@ -69,6 +69,17 @@ object ImageStore {
         runCatching { localFile(ctx, name).delete() }
     }
 
+    /**
+     * 解析一条日记的图片：先找本地（同名 <uuid>.jpeg），没有就按 URL 或 WebDAV 下载。
+     * 返回每个文件名对应的本地文件（可能为 null），用于详情页展示。
+     */
+    fun resolveNames(ctx: Context, d: Diary, dav: WebDavSync?): List<Pair<String, File?>> =
+        d.allImageNames.map { n ->
+            val local = localFile(ctx, n)
+            val f = if (local.exists() && local.length() > 0) local else dav?.downloadImage(n)
+            n to f
+        }
+
     /** 从 images 字段拆出图片名列表 */
     fun names(images: String): List<String> =
         images.split("|").filter { it.isNotBlank() }

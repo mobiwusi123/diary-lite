@@ -1,6 +1,12 @@
 package com.diary.lite
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -23,75 +30,77 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** 设置页：坚果云 WebDAV + 外观（主题 / 背景图）+ 导出 + 关于 */
 @Composable
-fun EditorDialog(
-    initial: Diary?,
-    onDismiss: () -> Unit,
-    onSave: (Diary) -> Unit
+fun SettingsDialog(
+    dav: WebDavSync, onDismiss: () -> Unit,
+    themeMode: ThemeMode, onTheme: (ThemeMode) -> Unit,
+    onImport: (String) -> String = { "" },
 ) {
-    var text by remember { mutableStateOf(initial?.content ?: "") }
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().padding(16.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = onDismiss) { Text("取消") }
-                    TextButton(onClick = {
-                        val now = System.currentTimeMillis()
-                        val d = initial?.copy(content = text, updateTime = now)
-                            ?: Diary(content = text, createTime = now, updateTime = now)
-                        onSave(d)
-                    }) { Text("保存") }
-                }
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    modifier = Modifier.fillMaxSize().padding(top = 8.dp),
-                    placeholder = { Text("写点什么…") },
-                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun SettingsDialog(dav: WebDavSync, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    val p = palette()
     var server by remember { mutableStateOf(dav.server) }
     var account by remember { mutableStateOf(dav.account) }
     var password by remember { mutableStateOf(dav.password) }
     var showPwd by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     var testing by remember { mutableStateOf(false) }
+    var bgName by remember { mutableStateOf(Bg.name(ctx)) }
+    var bgAlpha by remember { mutableStateOf(Bg.alpha(ctx)) }
+    var bgEdit by remember { mutableStateOf(Bg.editEnabled(ctx)) }
+    var bgDetail by remember { mutableStateOf(Bg.detailEnabled(ctx)) }
     val scope = rememberCoroutineScope()
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(20.dp), color = C_CARD, shadowElevation = 6.dp) {
-            Column(Modifier.padding(0.dp)) {
-                // 渐变标题头
+    var importResult by remember { mutableStateOf<String?>(null) }
+    val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            importResult = withContext(Dispatchers.IO) {
+                runCatching {
+                    val text = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
+                    onImport(text)
+                }.getOrElse { "导入失败：${it.message}" }
+            }
+        }
+    }
+    val bgPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            val n = withContext(Dispatchers.IO) { Bg.import(ctx, uri) }
+            if (n != null) {
+                Bg.set(ctx, n, bgAlpha)
+                bgName = n
+            }
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.86f),
+            shape = RoundedCornerShape(20.dp), color = palette().card, shadowElevation = 6.dp
+        ) {
+            Column {
                 Box(
                     Modifier.fillMaxWidth()
-                        .background(Brush.horizontalGradient(listOf(C_PRIMARY, C_PRIMARY_DARK)))
+                        .background(Brush.horizontalGradient(listOf(palette().primary, palette().primaryDark)))
                         .padding(horizontal = 20.dp, vertical = 18.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Cloud, null, tint = Color.White, modifier = Modifier.size(24.dp))
+                        Icon(Icons.Default.Settings, null, tint = Color.White, modifier = Modifier.size(24.dp))
                         Spacer(Modifier.width(10.dp))
                         Column {
-                            Text("坚果云同步", fontSize = 17.sp, fontFamily = Fonts.cn,
+                            Text("设置", fontSize = 17.sp, fontFamily = Fonts.cn,
                                 fontWeight = FontWeight.Bold, color = Color.White)
-                            Text("用自己的 WebDAV，不需要账号登录", fontSize = 10.sp,
+                            Text("坚果云 WebDAV · 外观 · 导出", fontSize = 10.sp,
                                 fontFamily = Fonts.cn, color = Color.White.copy(0.75f))
                         }
+                        Spacer(Modifier.weight(1f))
+                        IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "关闭", tint = Color.White) }
                     }
                 }
                 Column(
                     Modifier.padding(20.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    SectionTitle("坚果云同步")
                     OutlinedTextField(
                         server, { server = it }, label = { Text("服务器", fontFamily = Fonts.cn, fontSize = 12.sp) },
                         singleLine = true, modifier = Modifier.fillMaxWidth(),
@@ -114,29 +123,29 @@ fun SettingsDialog(dav: WebDavSync, onDismiss: () -> Unit) {
                         trailingIcon = {
                             IconButton(onClick = { showPwd = !showPwd }) {
                                 Icon(if (showPwd) Icons.Default.VisibilityOff else Icons.Default.Visibility, null,
-                                    tint = C_SUB, modifier = androidx.compose.ui.Modifier.size(18.dp))
+                                    tint = palette().sub, modifier = Modifier.size(18.dp))
                             }
                         }
                     )
-                    Text("在坚果云「账户信息 → 安全选项 → 添加应用密码」生成，不要用登录密码。",
-                        fontSize = 10.sp, fontFamily = Fonts.cn, color = C_SUB, lineHeight = 15.sp)
+                    Text("在坚果云「账户信息 → 安全选项 → 添加应用密码」生成，不要用登录密码。密码用 Android Keystore 加密保存。",
+                        fontSize = 10.sp, fontFamily = Fonts.cn, color = palette().sub, lineHeight = 15.sp)
 
                     result?.let {
+                        val ok = it.startsWith("连接成功") || it.contains("成功")
                         Surface(shape = RoundedCornerShape(10.dp),
-                            color = if (it.startsWith("成功") || it.contains("200")) C_PRIMARY_SOFT else Color(0xFFFFF0F0)) {
+                            color = if (ok) palette().primarySoft else Color(0x33D9534F)) {
                             Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
-                                Icon(if (it.startsWith("成功") || it.contains("200")) Icons.Default.CheckCircle else Icons.Default.Warning,
-                                    null, tint = if (it.startsWith("成功") || it.contains("200")) C_PRIMARY_DARK else Color(0xFFD9534F),
-                                    modifier = androidx.compose.ui.Modifier.size(14.dp))
+                                Icon(if (ok) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                    null, tint = if (ok) palette().primaryDark else palette().danger,
+                                    modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text(it, fontSize = 11.sp, fontFamily = Fonts.cn, color = C_TEXT)
+                                Text(it, fontSize = 11.sp, fontFamily = Fonts.cn, color = palette().text)
                             }
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(top = 4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
                             onClick = {
                                 dav.server = server; dav.account = account; dav.password = password
@@ -150,7 +159,7 @@ fun SettingsDialog(dav: WebDavSync, onDismiss: () -> Unit) {
                             },
                             shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)
                         ) {
-                            if (testing) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = C_PRIMARY)
+                            if (testing) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = palette().primary)
                             else Text("测试连接", fontFamily = Fonts.cn, fontSize = 13.sp)
                         }
                         Button(
@@ -158,15 +167,95 @@ fun SettingsDialog(dav: WebDavSync, onDismiss: () -> Unit) {
                                 dav.server = server; dav.account = account; dav.password = password
                                 onDismiss()
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = C_PRIMARY),
+                            colors = ButtonDefaults.buttonColors(containerColor = palette().primary, contentColor = palette().onPrimary),
                             shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)
                         ) { Text("保存", fontFamily = Fonts.cn, fontSize = 13.sp) }
                     }
+
+                    Spacer(Modifier.height(4.dp))
+                    SectionTitle("导入 / 导出")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { importPicker.launch("*/*") },
+                            shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)
+                        ) { Text("导入 diary.json", fontFamily = Fonts.cn, fontSize = 12.sp) }
+                    }
+                    importResult?.let {
+                        Text(it, fontSize = 10.sp, fontFamily = Fonts.cn, color = p.primaryDark)
+                    }
+                    Text("选择「一本日记」导出的 diary.json，按 uuid 合并，不会覆盖本地较新的日记。导出入口在首页右上角「更多」里。",
+                        fontSize = 10.sp, fontFamily = Fonts.cn, color = p.sub, lineHeight = 15.sp)
+
+                    Spacer(Modifier.height(4.dp))
+                    SectionTitle("外观")
+                    Text("主题", fontSize = 12.sp, fontFamily = Fonts.cn, color = palette().sub)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(ThemeMode.SYSTEM to "跟随系统", ThemeMode.LIGHT to "浅色", ThemeMode.DARK to "深色").forEach { (m, label) ->
+                            val sel = themeMode == m
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (sel) palette().primary else palette().primarySoft,
+                                modifier = Modifier.weight(1f).clickable { onTheme(m) }
+                            ) {
+                                Text(label, Modifier.padding(vertical = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    fontSize = 12.sp, fontFamily = Fonts.cn,
+                                    color = if (sel) palette().onPrimary else palette().primaryDark)
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("背景图", fontSize = 12.sp, fontFamily = Fonts.cn, color = palette().text)
+                            Text(if (bgName == null) "未设置（编辑页、详情页铺底）" else "已设置，长按可更换",
+                                fontSize = 10.sp, fontFamily = Fonts.cn, color = palette().sub)
+                        }
+                        OutlinedButton(onClick = { bgPicker.launch("image/*") }, shape = RoundedCornerShape(10.dp)) {
+                            Text(if (bgName == null) "选择" else "更换", fontFamily = Fonts.cn, fontSize = 12.sp)
+                        }
+                        if (bgName != null) {
+                            Spacer(Modifier.width(6.dp))
+                            TextButton(onClick = { Bg.clear(ctx); bgName = null }) {
+                                Text("清除", fontFamily = Fonts.cn, fontSize = 12.sp, color = palette().danger)
+                            }
+                        }
+                    }
+                    if (bgName != null) {
+                        Text("卡片不透明度 ${(bgAlpha * 100).toInt()}%", fontSize = 10.sp, fontFamily = Fonts.cn, color = palette().sub)
+                        Slider(
+                            value = bgAlpha, onValueChange = {
+                                bgAlpha = it
+                                Bg.setAlpha(ctx, it)
+                            }, valueRange = 0.2f..1f, colors = SliderDefaults.colors(
+                                thumbColor = palette().primary, activeTrackColor = palette().primary
+                            )
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(bgEdit, { bgEdit = it; Bg.setEnabled(ctx, bgEdit, bgDetail) })
+                            Text("编辑页使用背景图", fontSize = 12.sp, fontFamily = Fonts.cn, color = palette().text)
+                            Spacer(Modifier.width(12.dp))
+                            Checkbox(bgDetail, { bgDetail = it; Bg.setEnabled(ctx, bgEdit, bgDetail) })
+                            Text("详情页使用背景图", fontSize = 12.sp, fontFamily = Fonts.cn, color = palette().text)
+                        }
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+                    SectionTitle("关于")
+                    Text("Diary Lite 1.7 · 本地优先，只同步到你自己的 WebDAV。\n删除是软删除，多端同步时能正确传播。",
+                        fontSize = 10.sp, fontFamily = Fonts.cn, color = palette().sub, lineHeight = 16.sp)
                     TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                        Text("取消", fontFamily = Fonts.cn, fontSize = 12.sp, color = C_SUB)
+                        Text("关闭", fontFamily = Fonts.cn, fontSize = 12.sp, color = palette().sub)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+fun SectionTitle(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(6.dp).background(palette().primary, RoundedCornerShape(3.dp)))
+        Spacer(Modifier.width(8.dp))
+        Text(text, fontSize = 13.sp, fontFamily = Fonts.cn, fontWeight = FontWeight.Bold, color = palette().textDark)
     }
 }
