@@ -393,12 +393,6 @@ fun DiaryApp(
                                             onClick = { menuExpanded = false; editing = null; showEditor = true }
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("阅读", fontFamily = Fonts.cn, fontSize = 14.sp) },
-                                            leadingIcon = { Icon(Icons.Default.MenuBook, null, tint = p.primary) },
-                                            onClick = { menuExpanded = false; readerInitialUuid = null; showReader = true }
-                                        )
-
-                                        DropdownMenuItem(
                                             text = { Text("导出 / 分享", fontFamily = Fonts.cn, fontSize = 14.sp) },
                                             leadingIcon = { Icon(Icons.Default.FileDownload, null, tint = p.primary) },
                                             onClick = { menuExpanded = false; exportDialog = true }
@@ -1335,11 +1329,6 @@ fun DetailScreen(
                                     text = { Text("编辑", fontFamily = Fonts.cn, fontSize = 13.sp) },
                                     leadingIcon = { Icon(Icons.Default.Edit, null, tint = p.primary, modifier = Modifier.size(18.dp)) },
                                     onClick = { menu = false; onEdit(d) }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("阅读此篇", fontFamily = Fonts.cn, fontSize = 13.sp) },
-                                    leadingIcon = { Icon(Icons.Default.MenuBook, null, tint = p.primary, modifier = Modifier.size(18.dp)) },
-                                    onClick = { menu = false; onRead(d) }
                                 )
                                 DropdownMenuItem(
                                     text = { Text("复制文字", fontFamily = Fonts.cn, fontSize = 13.sp) },

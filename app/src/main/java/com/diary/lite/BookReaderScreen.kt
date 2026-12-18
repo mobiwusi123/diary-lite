@@ -61,6 +61,32 @@ fun bookAnnotationKey(bookId: String, chapterIndex: Int): String = "book:$bookId
 
 private enum class BookPageTheme { WHITE, SEPIA, NIGHT, DARK }
 
+
+private fun writeAnnotationToBookDiary(
+    context: android.content.Context,
+    book: Book,
+    chapterIndex: Int,
+    chapterText: String,
+    note: String,
+    quote: String,
+) {
+    val diaryStore = DiaryStore(context)
+    val all = diaryStore.loadAll().toMutableList()
+    val tag = "阅读·${book.title}"
+    val marker = "【阅读笔记】《${book.title}》第 ${chapterIndex + 1} 章"
+    val body = if (note.isNotBlank()) "$marker\n$quote\n笔记：$note" else "$marker\n$quote"
+    val existing = all.firstOrNull { it.tag == tag && !it.isDeleted }
+    if (existing == null) {
+        all.add(Diary(content = body, tag = tag))
+    } else {
+        val updated = existing.copy(content = existing.content.trimEnd() + "\n\n" + body,
+            updateTime = System.currentTimeMillis())
+        val idx = all.indexOfFirst { it.uuid == existing.uuid }
+        all[idx] = updated
+    }
+    diaryStore.save(all)
+}
+
 /** EPUB/TXT reader: chapter-local offsets keep each book's annotations independent from diary notes. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,6 +116,7 @@ fun BookReaderScreen(
     var showSearch by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showNoteEditor by remember { mutableStateOf(false) }
+    var showAnnotationPopup by remember { mutableStateOf<Annotation?>(null) }
     var noteDraft by remember { mutableStateOf("") }
     var noteSelection by remember { mutableStateOf<TextSelection?>(null) }
     var editingAnnotation by remember { mutableStateOf<Annotation?>(null) }
@@ -508,6 +535,19 @@ fun BookReaderScreen(
         }
     }
 
+    // 点按正文：折叠选区落在某条划线内，就弹出该划线的笔记
+    LaunchedEffect(fieldValue.selection) {
+        val sel = fieldValue.selection
+        if (sel.collapsed && chapterText.isNotBlank()) {
+            val hit = annotations.firstOrNull {
+                Annotations.isAnchorValid(it, chapterText) && sel.start >= it.start && sel.start < it.end
+            }
+            if (hit != null) {
+                showAnnotationPopup = hit
+            }
+        }
+    }
+
     if (showSearch) Dialog(
         onDismissRequest = { showSearch = false },
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -770,7 +810,7 @@ fun BookReaderScreen(
         colorScheme = MaterialTheme.colorScheme.copy(surface = dialogSurface, onSurface = pageText),
     ) { AlertDialog(
         onDismissRequest = { showNoteEditor = false; editingAnnotation = null },
-        title = { Text(if (editingAnnotation == null) "添加笔记" else "修改笔记") },
+        title = { Text(if (editingAnnotation == null) "添加笔记（保存后同步到日记）" else "修改笔记（同步到日记）") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val selected = noteSelection!!
@@ -807,6 +847,11 @@ fun BookReaderScreen(
                     if (annotation.id == editing.id) annotation.copy(note = noteDraft.trim()) else annotation
                 }
                 persistAnnotations(next)
+                val savedNote = noteDraft.trim()
+                val savedQuote = chapterText.substring(selected.start, selected.end)
+                if (savedNote.isNotBlank() || editing != null) {
+                    writeAnnotationToBookDiary(context, book, chapterIndex, chapterText, savedNote, savedQuote)
+                }
                 showNoteEditor = false
                 editingAnnotation = null
                 fieldValue = fieldValue.copy(selection = TextRange.Zero)
@@ -814,4 +859,63 @@ fun BookReaderScreen(
         },
         dismissButton = { TextButton(onClick = { showNoteEditor = false; editingAnnotation = null }) { Text("取消", color = pageText) } },
     ) }
+
+    // 点划线弹出的笔记面板
+    showAnnotationPopup?.let { a ->
+        Dialog(
+            onDismissRequest = { showAnnotationPopup = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Card(
+                Modifier.fillMaxWidth(0.88f).widthIn(max = 480.dp),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = dialogSurface),
+            ) {
+                Column(Modifier.padding(18.dp)) {
+                    Text("划线笔记", color = pageText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(8.dp))
+                    Text("“${a.quote}”", color = pageText.copy(alpha = 0.75f), fontSize = 13.sp, lineHeight = 20.sp)
+                    if (a.hasNote) {
+                        Spacer(Modifier.height(8.dp))
+                        Surface(shape = RoundedCornerShape(10.dp), color = pageAccent.copy(alpha = 0.10f)) {
+                            Text(a.note, Modifier.fillMaxWidth().padding(10.dp),
+                                color = pageText, fontSize = 14.sp, lineHeight = 22.sp)
+                        }
+                    } else {
+                        Spacer(Modifier.height(8.dp))
+                        Text("还没有笔记，点下面「写笔记」补充。", color = pageText.copy(alpha = 0.55f), fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = {
+                                val s0 = TextSelection(a.start, a.end).normalize(chapterText)
+                                if (s0 != null) {
+                                    editingAnnotation = a
+                                    noteSelection = s0
+                                    noteDraft = a.note
+                                    showNoteEditor = true
+                                    showAnnotationPopup = null
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                        ) { Text(if (a.hasNote) "改笔记" else "写笔记", color = pageAccent, fontSize = 13.sp) }
+                        TextButton(
+                            onClick = {
+                                annotationStore.remove(a.id)
+                                annotations = annotations.filterNot { it.id == a.id }
+                                showAnnotationPopup = null
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) { Text("删除划线", color = pageText.copy(alpha = 0.7f), fontSize = 13.sp) }
+                    }
+                    TextButton(
+                        onClick = { showAnnotationPopup = null },
+                        modifier = Modifier.align(Alignment.End),
+                    ) { Text("关闭", color = pageText.copy(alpha = 0.6f), fontSize = 12.sp) }
+                }
+            }
+        }
+    }
 }

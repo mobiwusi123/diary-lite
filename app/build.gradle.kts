@@ -11,8 +11,8 @@ android {
         applicationId = "com.diary.lite"
         minSdk = 24
         targetSdk = 33
-        versionCode = 14
-        versionName = "2.3"
+        versionCode = 15
+        versionName = "2.4"
     }
 
     buildTypes {
