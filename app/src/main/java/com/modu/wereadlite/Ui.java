@@ -6,15 +6,51 @@ import android.util.TypedValue;
 import android.widget.TextView;
 
 /** 极简配色与控件工厂：墨水屏只有黑白灰，不用任何主题色。
- *  灰阶刻度对齐微信读书墨水屏官方 8 级色板（从官方客户端还原）。 */
+ *  灰阶刻度对齐微信读书墨水屏官方 8 级色板（从官方客户端还原）。
+ *  夜间配色由 ReaderActivity 启动时 applyNight 一次设定；阅读页单实例，
+ *  这些静态字段在整页生命周期内稳定，所有引用 Ui.INK 的地方自动跟随。 */
 final class Ui {
 
-    static final int INK = 0xFF212832;   // 主文字/图标，官方最深墨色
-    static final int SUB = 0xFF595959;   // 次要文字
-    static final int LIGHT = 0xFFA0A0A0; // 弱化文字
-    static final int LINE = 0xFFE0E0E0;  // 分割线
-    static final int TILE = 0xFFF2F2F2;  // 卡片/按钮底色
-    static final String APP_NAME = "微读lite";
+    static int INK = 0xFF212832;   // 主文字/图标，官方最深墨色
+    static int SUB = 0xFF595959;   // 次要文字
+    static int LIGHT = 0xFFA0A0A0; // 弱化文字
+    static int LINE = 0xFFE0E0E0;  // 分割线
+    static int TILE = 0xFFF2F2F2;  // 卡片/按钮底色
+    static int BG = 0xFFFFFFFF;    // 页面/面板/列表底色
+    static int ON_INK = 0xFFFFFFFF;// INK 实心底上的文字
+    static int CURRENT_BG = 0xFFF6F2E8; // 目录「当前读到」行底色
+    static int GOLD = 0xFFA8782C;  // 「当前读到」图标/文字
+    static int GOLD_SUB = 0xFFB0A48C;
+    static boolean night = false;
+    static final String APP_NAME = "阅记";
+
+    /** 夜间配色：深色底 + 浅墨字；所有面板、列表、卡片统一切过去。 */
+    static void applyNight(boolean dark) {
+        night = dark;
+        if (dark) {
+            INK = 0xFFE3E6EC;
+            SUB = 0xFFADB5C2;
+            LIGHT = 0xFF7C8494;
+            LINE = 0xFF2C3038;
+            TILE = 0xFF262A32;
+            BG = 0xFF15171B;
+            ON_INK = 0xFF15171B;
+            CURRENT_BG = 0xFF2B2518;
+            GOLD = 0xFFD2AC6B;
+            GOLD_SUB = 0xFF9E8C69;
+        } else {
+            INK = 0xFF212832;
+            SUB = 0xFF595959;
+            LIGHT = 0xFFA0A0A0;
+            LINE = 0xFFE0E0E0;
+            TILE = 0xFFF2F2F2;
+            BG = 0xFFFFFFFF;
+            ON_INK = 0xFFFFFFFF;
+            CURRENT_BG = 0xFFF6F2E8;
+            GOLD = 0xFFA8782C;
+            GOLD_SUB = 0xFFB0A48C;
+        }
+    }
 
     private Ui() {
     }

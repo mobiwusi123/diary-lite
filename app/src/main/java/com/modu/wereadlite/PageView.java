@@ -58,6 +58,19 @@ public class PageView extends View {
     private final Paint rulePaint = new Paint();
     private final Paint footerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint captionPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    /** 夜间配色：正文/页脚/分隔线/手柄/高亮底色全部走这几个字段。 */
+    private int inkColor = Color.BLACK;
+    private int ruleColor = Color.BLACK;
+    private int footerColor = Color.BLACK;
+    private int captionColor = 0xFF8A8A8A;
+    private int handleColor = 0xFF444444;
+    private int localHlColor = 0x33000000;
+    private int cloudHlColor = 0x1E000000;
+    private int selHlColor = 0x4A000000;
+    private boolean night;
+    /** 翻页模式：true 上下滑动翻页，false 左右点击翻页（默认）。 */
+    private boolean scrollMode;
+    private boolean swipePaged;
     private String text = "";
     private int[] starts = new int[]{0};
     private int index;
@@ -112,14 +125,56 @@ public class PageView extends View {
 
     public PageView(Context ctx) {
         super(ctx);
-        paint.setColor(Color.BLACK);
         paint.setSubpixelText(false);
-        rulePaint.setColor(Color.BLACK);
         rulePaint.setStrokeWidth(1f);
-        footerPaint.setColor(Color.BLACK);
-        captionPaint.setColor(0xFF8A8A8A);
-        setBackgroundColor(Color.WHITE);
         applyMetrics();
+        setNight(Ui.night);
+    }
+
+    /** 夜间配色切换：正文字体由 PageView 自绘，必须整套换掉。 */
+    public void setNight(boolean dark) {
+        night = dark;
+        if (dark) {
+            inkColor = 0xFFD6DAE1;
+            ruleColor = 0xFF3A3F48;
+            footerColor = 0xFF9AA2AE;
+            captionColor = 0xFF7C8494;
+            handleColor = 0xFFB9C0CB;
+            localHlColor = 0x33FFFFFF;
+            cloudHlColor = 0x1AFFFFFF;
+            selHlColor = 0x4DFFFFFF;
+            setBackgroundColor(0xFF15171B);
+        } else {
+            inkColor = Color.BLACK;
+            ruleColor = Color.BLACK;
+            footerColor = Color.BLACK;
+            captionColor = 0xFF8A8A8A;
+            handleColor = 0xFF444444;
+            localHlColor = 0x33000000;
+            cloudHlColor = 0x1E000000;
+            selHlColor = 0x4A000000;
+            setBackgroundColor(Color.WHITE);
+        }
+        paint.setColor(inkColor);
+        rulePaint.setColor(ruleColor);
+        footerPaint.setColor(footerColor);
+        captionPaint.setColor(captionColor);
+        handlePaint.setColor(handleColor);
+        layout = null;
+        invalidate();
+    }
+
+    public boolean isNight() {
+        return night;
+    }
+
+    /** 切换滚动翻页 / 点击翻页。 */
+    public void setScrollMode(boolean scroll) {
+        scrollMode = scroll;
+    }
+
+    public boolean isScrollMode() {
+        return scrollMode;
     }
 
     public void setCallback(Callback cb) {
@@ -482,14 +537,14 @@ public class PageView extends View {
             int e = Math.min(hlRanges[i + 1], pageEnd);
             if (e <= s) continue;
             int kind = i / 2 < hlKinds.length ? hlKinds[i / 2] : HL_CLOUD;
-            ssb.setSpan(new BackgroundColorSpan(kind == HL_LOCAL ? 0x33000000 : 0x1E000000),
+            ssb.setSpan(new BackgroundColorSpan(kind == HL_LOCAL ? localHlColor : cloudHlColor),
                     s - pageStart, e - pageStart, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         if (selStart >= 0 && selEnd > selStart) {
             int s = Math.max(selStart, pageStart);
             int e = Math.min(selEnd, pageEnd);
             if (e > s) {
-                ssb.setSpan(new BackgroundColorSpan(0x4A000000),
+                ssb.setSpan(new BackgroundColorSpan(selHlColor),
                         s - pageStart, e - pageStart, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
         }
@@ -532,14 +587,39 @@ public class PageView extends View {
         return end;
     }
 
-    /** 长按取词：拉丁/数字按连续段，中文单字起选——CJK 连选会一次选中整段。 */
+    /** 中文单字也算 CJK（含扩展 A 区与兼容表意文字）。 */
+    private boolean isCjk(char c) {
+        return (c >= '\u4E00' && c <= '\u9FFF')
+                || (c >= '\u3400' && c <= '\u4DBF')
+                || (c >= '\uF900' && c <= '\uFAFF');
+    }
+
+    /**
+     * 长按取词：拉丁/数字按连续段；中文按短词取（按住的字 + 后面最多 2 个连续汉字，
+     * 行尾不够就往前补），避免以前「只能选一个字」的体感。继续拖动可用 extendSelection 扩选。
+     */
     private void selectWord(int off) {
+        if (text.length() == 0) return;
+        off = Math.max(0, Math.min(off, text.length() - 1));
         int s = off;
         int e = off + 1;
-        char c = text.charAt(Math.min(off, text.length() - 1));
+        char c = text.charAt(off);
         if (c < 128 && Character.isLetterOrDigit(c)) {
             while (s > 0 && Character.isLetterOrDigit(text.charAt(s - 1))) s--;
             while (e < text.length() && Character.isLetterOrDigit(text.charAt(e))) e++;
+        } else if (isCjk(c)) {
+            int gained = 0;
+            while (e < text.length() && isCjk(text.charAt(e)) && gained < 2) {
+                e++;
+                gained++;
+            }
+            if (gained < 2) {
+                int need = 2 - gained;
+                while (s > 0 && isCjk(text.charAt(s - 1)) && need > 0) {
+                    s--;
+                    need--;
+                }
+            }
         }
         wordStart = s;
         wordEnd = e;
@@ -652,7 +732,6 @@ public class PageView extends View {
 
     /** 选区两端的拖动手柄：一条竖线 + 底部小圆点，官方样式。 */
     private void drawHandles(Canvas canvas, StaticLayout l) {
-        handlePaint.setColor(0xFF444444);
         int pageStart = starts[index];
         int[][] ends = {{selStart, 1}, {selEnd - 1, -1}};
         for (int[] spec : ends) {
@@ -681,9 +760,29 @@ public class PageView extends View {
                 downY = event.getY();
                 movedFar = false;
                 longFired = false;
+                swipePaged = false;
                 postDelayed(longPress, 420);
                 return true;
             case MotionEvent.ACTION_MOVE:
+                // 滚动翻页：一次手势只翻一页，上滑下一页 / 下滑上一页。
+                // 不进选择态、长按没触发时才生效，避免和划线冲突。
+                if (scrollMode && !selecting && !longFired && !swipePaged) {
+                    float dy = event.getY() - downY;
+                    int threshold = Math.max(dp(48), getHeight() / 8);
+                    if (dy < -threshold) {
+                        swipePaged = true;
+                        movedFar = true;
+                        removeCallbacks(longPress);
+                        next();
+                        return true;
+                    } else if (dy > threshold) {
+                        swipePaged = true;
+                        movedFar = true;
+                        removeCallbacks(longPress);
+                        prev();
+                        return true;
+                    }
+                }
                 if (Math.abs(event.getX() - downX) > dp(16)
                         || Math.abs(event.getY() - downY) > dp(16)) {
                     movedFar = true;
@@ -693,6 +792,7 @@ public class PageView extends View {
                 return true;
             case MotionEvent.ACTION_UP:
                 removeCallbacks(longPress);
+                if (swipePaged) return true;
                 return onUp(event);
             case MotionEvent.ACTION_CANCEL:
                 removeCallbacks(longPress);

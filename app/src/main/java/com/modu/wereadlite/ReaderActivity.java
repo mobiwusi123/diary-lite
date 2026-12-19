@@ -119,6 +119,10 @@ public class ReaderActivity extends Activity implements PageView.Callback,
     private volatile boolean syncing;
     private int loadToken;
     private boolean demo;
+    /** 当前阅读页是否夜间配色。 */
+    private boolean night;
+    /** 翻页模式：true 上下滑动，false 左右点击。 */
+    private boolean scrollMode;
     private final Handler ui = new Handler();
 
     // ---------------- 划线与想法 ----------------
@@ -151,7 +155,16 @@ public class ReaderActivity extends Activity implements PageView.Callback,
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setBackgroundDrawable(new ColorDrawable(Color.WHITE));
+        // 接阅记主题：深色 / 跟随系统且系统暗色时启用夜间配色。
+        com.diary.lite.ThemeMode mode = com.diary.lite.ThemePrefs.INSTANCE.get(this);
+        night = mode == com.diary.lite.ThemeMode.DARK
+                || (mode == com.diary.lite.ThemeMode.SYSTEM
+                && (getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES);
+        Ui.applyNight(night);
+        scrollMode = new Store(this).scrollMode();
+        getWindow().setBackgroundDrawable(new ColorDrawable(Ui.BG));
         store = new Store(this);
         api = new Api(store);
         wholeBook = store.progressWholeBook();
@@ -176,13 +189,13 @@ public class ReaderActivity extends Activity implements PageView.Callback,
 
     private View buildUi() {
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.WHITE);
+        root.setBackgroundColor(Ui.BG);
 
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setBackgroundColor(Color.WHITE);
+        page.setBackgroundColor(Ui.BG);
 
-        header = Ui.text(this, "", 10.5f, 0xFF8A8A8A);
+        header = Ui.text(this, "", 10.5f, Ui.LIGHT);
         header.setSingleLine(true);
         header.setEllipsize(TextUtils.TruncateAt.END);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -192,6 +205,8 @@ public class ReaderActivity extends Activity implements PageView.Callback,
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(34)));
 
         pageView = new PageView(this);
+        pageView.setNight(night);
+        pageView.setScrollMode(scrollMode);
         pageView.setCallback(this);
         pageView.setSelectListener(this);
         pageView.setFooter(new PageView.Footer() {
@@ -235,7 +250,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
 
         overlay = Ui.text(this, "加载中…", 14.5f, Ui.INK);
         overlay.setGravity(Gravity.CENTER);
-        overlay.setBackgroundColor(Color.WHITE);
+        overlay.setBackgroundColor(Ui.BG);
         root.addView(overlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -261,7 +276,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
 
         topToolbar = buildTopToolbar();
         root.addView(topToolbar, new FrameLayout.LayoutParams(
-                dp(44) * 4 + dp(6), dp(34), Gravity.TOP | Gravity.RIGHT));
+                dp(44) * 3 + dp(6), dp(34), Gravity.TOP | Gravity.RIGHT));
 
         progressPanel = buildProgressPanel();
         FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
@@ -316,7 +331,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
     private View buildToolbar() {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setBackgroundColor(Color.WHITE);
+        bar.setBackgroundColor(Ui.BG);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setVisibility(View.GONE);
         bar.setPadding(dp(2), 0, dp(2), 0);
@@ -349,11 +364,11 @@ public class ReaderActivity extends Activity implements PageView.Callback,
         return bar;
     }
 
-    /** 顶部工具条：对齐官方——加书签 / 笔记 / 书单 / 云同步。 */
+    /** 顶部工具条：加书签 / 笔记 / 翻页模式。目录在底栏已有，云同步对本地书无意义，都去掉。 */
     private View buildTopToolbar() {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setBackgroundColor(Color.WHITE);
+        bar.setBackgroundColor(Ui.BG);
         bar.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
         bar.setVisibility(View.GONE);
         bar.setPadding(dp(2), 0, dp(6), 0);
@@ -371,20 +386,31 @@ public class ReaderActivity extends Activity implements PageView.Callback,
                 openNotes();
             }
         }), topSlot());
-        bar.addView(barButton(NavIcon.BOOKLIST, "章节目录", new View.OnClickListener() {
+        flipBtn = (FrameLayout) barButton(NavIcon.DOWN, "翻页模式", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                showToc(true);
+                scrollMode = !scrollMode;
+                store.setScrollMode(scrollMode);
+                pageView.setScrollMode(scrollMode);
+                refreshFlipBtn();
+                brief(scrollMode ? "已切换为上下滑动翻页" : "已切换为左右点击翻页");
             }
-        }), topSlot());
-        bar.addView(barButton(NavIcon.CLOUD, "同步云端进度", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                brief("正在同步云端进度…");
-                syncNow(Sync.TRIGGER_MANUAL);
-            }
-        }), topSlot());
+        });
+        refreshFlipBtn();
+        bar.addView(flipBtn, topSlot());
         return bar;
+    }
+
+    private FrameLayout flipBtn;
+
+    /** 翻页模式按钮高亮：滚动模式亮，点击模式暗。 */
+    private void refreshFlipBtn() {
+        if (flipBtn == null) return;
+        for (int i = 0; i < flipBtn.getChildCount(); i++) {
+            View c = flipBtn.getChildAt(i);
+            if (c instanceof NavIcon) ((NavIcon) c).setInk(scrollMode ? Ui.INK : Ui.LIGHT);
+        }
+        flipBtn.setContentDescription(scrollMode ? "当前：上下滑动翻页" : "当前：左右点击翻页");
     }
 
     private LinearLayout.LayoutParams topSlot() {
@@ -409,7 +435,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
     private View buildProgressPanel() {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundColor(Color.WHITE);
+        panel.setBackgroundColor(Ui.BG);
         panel.setVisibility(View.GONE);
 
         View line = new View(this);
@@ -518,7 +544,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
 
         // 自动翻页按钮，对齐官方「开启自动翻页」
         autoFlipBtn = flatButton("开启自动翻页", 13.5f, Ui.INK);
-        autoFlipBtn.setBackgroundDrawable(Ui.box(Color.WHITE, Ui.LINE, 1, dp(22)));
+        autoFlipBtn.setBackgroundDrawable(Ui.box(Ui.BG, Ui.LINE, 1, dp(22)));
         LinearLayout.LayoutParams abp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(42));
         abp.setMargins(dp(20), dp(6), dp(20), dp(6));
@@ -530,17 +556,6 @@ public class ReaderActivity extends Activity implements PageView.Callback,
         });
         panel.addView(autoFlipBtn, abp);
 
-        TextView sync = flatButton("⇅  立即同步云端进度", 11f, Ui.LIGHT);
-        sync.setPadding(dp(12), dp(8), dp(12), dp(8));
-        sync.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                showProgress(false);
-                syncNow(Sync.TRIGGER_MANUAL);
-            }
-        });
-        panel.addView(sync, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return panel;
     }
 
@@ -622,7 +637,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
     private View buildNotesPanel() {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundColor(Color.WHITE);
+        panel.setBackgroundColor(Ui.BG);
         panel.setVisibility(View.GONE);
 
         // 顶部：← 返回 + 标题
@@ -679,7 +694,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
         // 书籍卡片
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setBackgroundDrawable(Ui.box(Color.WHITE, Ui.LINE, 1, dp(8)));
+        card.setBackgroundDrawable(Ui.box(Ui.BG, Ui.LINE, 1, dp(8)));
         card.setPadding(dp(14), dp(14), dp(14), dp(14));
         final android.widget.ImageView cover = new android.widget.ImageView(this);
         cover.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
@@ -731,7 +746,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setPadding(dp(18), dp(9), dp(12), dp(9));
-                row.setBackgroundDrawable(Ui.box(Color.WHITE, Ui.LINE, 1, dp(6)));
+                row.setBackgroundDrawable(Ui.box(Ui.BG, Ui.LINE, 1, dp(6)));
 
                 LinearLayout texts = new LinearLayout(this);
                 texts.setOrientation(LinearLayout.VERTICAL);
@@ -789,7 +804,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setPadding(dp(18), dp(9), dp(12), dp(9));
-                row.setBackgroundDrawable(Ui.box(Color.WHITE, Ui.LINE, 1, dp(6)));
+                row.setBackgroundDrawable(Ui.box(Ui.BG, Ui.LINE, 1, dp(6)));
 
                 LinearLayout texts = new LinearLayout(this);
                 texts.setOrientation(LinearLayout.VERTICAL);
@@ -831,31 +846,9 @@ public class ReaderActivity extends Activity implements PageView.Callback,
             }
         }
 
-        // 书友想法
-        notesContent.addView(noteSection("书友想法"));
-        LinearLayout reviewCard = new LinearLayout(this);
-        reviewCard.setOrientation(LinearLayout.VERTICAL);
-        reviewCard.setBackgroundDrawable(Ui.box(Color.WHITE, Ui.LINE, 1, dp(8)));
-        reviewCard.setPadding(dp(16), dp(14), dp(16), dp(14));
-        TextView rt = Ui.text(this, "看其他读者写的想法和划线", 14, Ui.INK);
-        reviewCard.addView(rt);
-        TextView rs = Ui.text(this, "来自云端，只读。需先完成 E-Ink 客户端授权。", 11f, Ui.LIGHT);
-        rs.setPadding(0, dp(4), 0, 0);
-        reviewCard.addView(rs);
-        reviewCard.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                openReviews();
-            }
-        });
-        LinearLayout.LayoutParams rcp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rcp.setMargins(dp(16), 0, dp(16), dp(16));
-        notesContent.addView(reviewCard, rcp);
-
-        TextView note = Ui.text(this, "划线同步到微信读书云端（手机 App 可见）；想法发布后默认仅自己可见。",
+        TextView note = Ui.text(this, "划线保存在本机阅记，只见于你的阅读笔记。",
                 10.5f, Ui.LIGHT);
-        note.setPadding(dp(18), 0, dp(18), dp(12));
+        note.setPadding(dp(18), dp(4), dp(18), dp(16));
         notesContent.addView(note);
     }
 
@@ -894,7 +887,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
     private View buildDisplayPanel() {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundColor(Color.WHITE);
+        panel.setBackgroundColor(Ui.BG);
         panel.setVisibility(View.GONE);
 
         // 图5：标题栏 + 右上「首行缩进 ›」入口
@@ -1081,7 +1074,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
     private View buildParaPanel() {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundColor(Color.WHITE);
+        panel.setBackgroundColor(Ui.BG);
         panel.setVisibility(View.GONE);
 
         TextView head = Ui.text(this, "段落样式", 15, Ui.INK);
@@ -1154,7 +1147,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
     }
 
     private void paintCard(TextView card, boolean selected) {
-        card.setTextColor(selected ? Color.WHITE : Ui.INK);
+        card.setTextColor(selected ? Ui.ON_INK : Ui.INK);
         card.setBackgroundDrawable(Ui.box(selected ? Ui.INK : Ui.TILE,
                 selected ? Ui.INK : Ui.LINE, 1, dp(8)));
     }
@@ -1235,7 +1228,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
     private View buildTocPanel() {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundColor(Color.WHITE);
+        panel.setBackgroundColor(Ui.BG);
         panel.setVisibility(View.GONE);
 
         // 图2：顶部书名标题栏 + 「去底部」，大字号
@@ -1270,7 +1263,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
         search.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         search.setTextColor(Ui.INK);
         search.setHintTextColor(Ui.LIGHT);
-        search.setBackgroundDrawable(Ui.box(Color.WHITE, Ui.LINE, 1, dp(20)));
+        search.setBackgroundDrawable(Ui.box(Ui.BG, Ui.LINE, 1, dp(20)));
         search.setPadding(dp(12), dp(8), dp(12), dp(8));
         search.addTextChangedListener(new TextWatcher() {
             @Override
@@ -1302,7 +1295,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
         tocCover.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
         thumb.addView(tocCover, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        TextView mark = Ui.text(this, "书", 13, 0xFFB0B0B0);
+        TextView mark = Ui.text(this, "书", 13, Ui.LIGHT);
         mark.setGravity(Gravity.CENTER);
         thumb.addView(mark, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -1331,9 +1324,9 @@ public class ReaderActivity extends Activity implements PageView.Callback,
         loadTocCover();
 
         tocList = new ListView(this);
-        tocList.setBackgroundColor(Color.WHITE);
+        tocList.setBackgroundColor(Ui.BG);
         tocList.setDivider(null);
-        tocList.setCacheColorHint(Color.WHITE);
+        tocList.setCacheColorHint(Ui.BG);
         tocList.setVerticalScrollBarEnabled(false);
         tocAdapter = new TocAdapter();
         tocList.setAdapter(tocAdapter);
@@ -1342,9 +1335,9 @@ public class ReaderActivity extends Activity implements PageView.Callback,
 
         // 书签用独立 ListView，避免和目录行共用 convertView 复用池导致 tag 串味
         markList = new ListView(this);
-        markList.setBackgroundColor(Color.WHITE);
+        markList.setBackgroundColor(Ui.BG);
         markList.setDivider(null);
-        markList.setCacheColorHint(Color.WHITE);
+        markList.setCacheColorHint(Ui.BG);
         markList.setVerticalScrollBarEnabled(false);
         bookmarkAdapter = new BookmarkAdapter();
         markList.setAdapter(bookmarkAdapter);
@@ -1383,7 +1376,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
         bookmarkTab = Ui.text(this, "书签", 14, Ui.INK);
         bookmarkTab.setGravity(Gravity.CENTER);
         bookmarkTab.setPadding(dp(20), dp(9), dp(20), dp(9));
-        bookmarkTab.setBackgroundDrawable(Ui.box(Color.WHITE, Ui.LINE, 1, dp(20)));
+        bookmarkTab.setBackgroundDrawable(Ui.box(Ui.BG, Ui.LINE, 1, dp(20)));
         bookmarkTab.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -1555,13 +1548,13 @@ public class ReaderActivity extends Activity implements PageView.Callback,
                 v.setOrientation(LinearLayout.HORIZONTAL);
                 v.setGravity(Gravity.CENTER_VERTICAL);
                 v.setPadding(dp(18), dp(13), dp(16), dp(13));
-                v.setBackgroundColor(Color.WHITE);
+                v.setBackgroundColor(Ui.BG);
                 title = Ui.text(ReaderActivity.this, "", 14, Ui.SUB);
                 title.setMaxLines(2);
                 title.setEllipsize(TextUtils.TruncateAt.END);
                 v.addView(title, new LinearLayout.LayoutParams(0,
                         ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                words = Ui.text(ReaderActivity.this, "", 10.5f, 0xFFB0B0B0);
+                words = Ui.text(ReaderActivity.this, "", 10.5f, Ui.LIGHT);
                 words.setPadding(dp(8), 0, 0, 0);
                 v.addView(words);
                 v.setTag(Integer.valueOf(TocRow.CHAPTER));
@@ -1581,15 +1574,15 @@ public class ReaderActivity extends Activity implements PageView.Callback,
             if (isCurrent) {
                 // 图2：当前章整行黑底白字高亮，页码也是白色
                 v.setBackgroundColor(Ui.INK);
-                title.setTextColor(Color.WHITE);
+                title.setTextColor(Ui.ON_INK);
                 title.setTypeface(Typeface.DEFAULT_BOLD);
-                words.setTextColor(Color.WHITE);
+                words.setTextColor(Ui.ON_INK);
             } else {
                 // 卷级加粗深色，子级浅色缩进——像官方目录的层级
-                v.setBackgroundColor(Color.WHITE);
+                v.setBackgroundColor(Ui.BG);
                 title.setTextColor(isVolume ? Ui.INK : Ui.SUB);
                 title.setTypeface(isVolume ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-                words.setTextColor(0xFFB0B0B0);
+                words.setTextColor(Ui.LIGHT);
             }
             words.setText(row.pos > 0 ? String.valueOf(row.pos) : "");
             v.setOnClickListener(new View.OnClickListener() {
@@ -1611,18 +1604,18 @@ public class ReaderActivity extends Activity implements PageView.Callback,
                 v.setOrientation(LinearLayout.HORIZONTAL);
                 v.setGravity(Gravity.CENTER_VERTICAL);
                 v.setPadding(dp(18), dp(11), dp(16), dp(11));
-                v.setBackgroundColor(0xFFF6F2E8);
+                v.setBackgroundColor(Ui.CURRENT_BG);
 
                 NavIcon icon = new NavIcon(ReaderActivity.this, NavIcon.OPENBOOK);
-                icon.setInk(0xFFA8782C);
+                icon.setInk(Ui.GOLD);
                 v.addView(icon, new LinearLayout.LayoutParams(dp(17), dp(17)));
 
-                label = Ui.text(ReaderActivity.this, "", 12.5f, 0xFFA8782C);
+                label = Ui.text(ReaderActivity.this, "", 12.5f, Ui.GOLD);
                 label.setPadding(dp(9), 0, dp(8), 0);
                 v.addView(label, new LinearLayout.LayoutParams(0,
                         ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-                pos = Ui.text(ReaderActivity.this, "", 10.5f, 0xFFB0A48C);
+                pos = Ui.text(ReaderActivity.this, "", 10.5f, Ui.GOLD_SUB);
                 v.addView(pos);
                 v.setTag(Integer.valueOf(TocRow.CURRENT));
                 v.setTag(0x7F000001, new TextView[]{label, pos});
@@ -1654,10 +1647,10 @@ public class ReaderActivity extends Activity implements PageView.Callback,
                 v.setOrientation(LinearLayout.HORIZONTAL);
                 v.setGravity(Gravity.CENTER_VERTICAL);
                 v.setPadding(dp(18), dp(11), dp(12), dp(11));
-                v.setBackgroundColor(Color.WHITE);
+                v.setBackgroundColor(Ui.BG);
 
                 NavIcon icon = new NavIcon(ReaderActivity.this, NavIcon.BOOKMARK);
-                icon.setInk(0xFF8A8A8A);
+                icon.setInk(Ui.LIGHT);
                 v.addView(icon, new LinearLayout.LayoutParams(dp(16), dp(16)));
 
                 LinearLayout texts = new LinearLayout(ReaderActivity.this);
@@ -1674,7 +1667,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
                 v.addView(texts, new LinearLayout.LayoutParams(0,
                         ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-                pos = Ui.text(ReaderActivity.this, "", 10.5f, 0xFFB0A48C);
+                pos = Ui.text(ReaderActivity.this, "", 10.5f, Ui.GOLD_SUB);
                 pos.setPadding(dp(6), 0, dp(4), 0);
                 v.addView(pos);
                 del = Ui.text(ReaderActivity.this, "×", 19, 0xFFBBBBBB);
@@ -1768,8 +1761,8 @@ public class ReaderActivity extends Activity implements PageView.Callback,
     private void setBookmarkMode(boolean bm) {
         bookmarkMode = bm;
         if (bookmarkTab != null) {
-            bookmarkTab.setTextColor(bm ? Color.WHITE : Ui.INK);
-            bookmarkTab.setBackgroundDrawable(Ui.box(bm ? Ui.INK : Color.WHITE,
+            bookmarkTab.setTextColor(bm ? Ui.ON_INK : Ui.INK);
+            bookmarkTab.setBackgroundDrawable(Ui.box(bm ? Ui.INK : Ui.BG,
                     bm ? Ui.INK : Ui.LINE, 1, dp(20)));
         }
         if (tocSearch != null) tocSearch.setVisibility(bm ? View.GONE : View.VISIBLE);
@@ -1818,7 +1811,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setPadding(dp(18), dp(12), dp(10), dp(12));
-                row.setBackgroundColor(Color.WHITE);
+                row.setBackgroundColor(Ui.BG);
 
                 LinearLayout texts = new LinearLayout(ReaderActivity.this);
                 texts.setOrientation(LinearLayout.VERTICAL);

@@ -107,6 +107,15 @@ public final class Store {
         return sp.getBoolean("volumePaging", true);
     }
 
+    /** 翻页模式：false 左右点击翻页（默认），true 上下滑动滚动翻页。 */
+    public boolean scrollMode() {
+        return sp.getBoolean("scrollMode", false);
+    }
+
+    public void setScrollMode(boolean v) {
+        sp.edit().putBoolean("scrollMode", v).commit();
+    }
+
     public void setVolumePaging(boolean v) {
         sp.edit().putBoolean("volumePaging", v).commit();
     }
