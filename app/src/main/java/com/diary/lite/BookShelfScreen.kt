@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,6 +42,7 @@ fun BookShelfScreen(
     refreshKey: Int = 0,
 ) {
     val p = palette()
+    val context = LocalContext.current
     var books by remember(refreshKey) { mutableStateOf(bookStore.loadAll()) }
     var importing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -145,12 +147,13 @@ fun BookShelfScreen(
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
             title = { Text("删除这本书？", fontFamily = Fonts.cn, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = p.text) },
-            text = { Text("将从书架移除《${target.title}》及其划线和笔记，不影响日记。", fontFamily = Fonts.cn, fontSize = 12.sp, color = p.sub, lineHeight = 18.sp) },
+            text = { Text("将从书架移除《${target.title}》及其划线、笔记和书签，不影响日记。", fontFamily = Fonts.cn, fontSize = 12.sp, color = p.sub, lineHeight = 18.sp) },
             confirmButton = {
                 TextButton(onClick = {
                     target.chapters.indices.forEach { index ->
                         annotationStore.removeDiary(bookAnnotationKey(target.id, index))
                     }
+                    BookmarkStore(context).removeBook(target.id)
                     bookStore.delete(target.id)
                     deleteTarget = null
                     refresh()

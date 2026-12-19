@@ -357,9 +357,6 @@ fun DiaryApp(
                                 }
                             } else {
                                  IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, "搜索") }
-                                 IconButton(onClick = { readerInitialUuid = null; showReader = true }) {
-                                     Icon(Icons.Default.MenuBook, "阅读")
-                                 }
                                  IconButton(onClick = { showReaderNotes = true }) {
                                      Icon(Icons.Default.EditNote, "阅读标注")
                                  }
