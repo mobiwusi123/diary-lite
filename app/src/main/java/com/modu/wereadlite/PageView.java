@@ -122,6 +122,8 @@ public class PageView extends View {
     /** 选区锚点：按住的那个字符绝对偏移；扩选时一端固定、另一端跟触点。 */
     private int anchor;
     private int autoSkips;
+    /** 正在拖动的选区把手：0 无，1 起始端，-1 结束端。 */
+    private int draggingHandle;
     private android.os.Handler handler = new android.os.Handler();
 
     private final Runnable longPress = new Runnable() {
@@ -622,6 +624,24 @@ public class PageView extends View {
         return base + off;
     }
 
+    /**
+     * 拖把手专用偏移映射：手柄圆点画在行底下方 dp(8)，手指按在圆上时 y 已经落到
+     * 下一行，用普通 offsetFor 会取到下一行行首——这就是"前面一个光标一拖就选整行、
+     * 还改不回来"的根因。这里先把 y 回退手柄偏移，再取所在行 + 水平字符位置。
+     */
+    private int offsetForHandle(float px, float py) {
+        Layout l = scrollMode ? fullLayout() : wholeLayout();
+        if (l == null || l.getLineCount() == 0) return -1;
+        int ly = (int) (py - margin - dp(8)) + (scrollMode ? scrollY : 0);
+        int line = l.getLineForVertical(ly);
+        if (line < 0) line = 0;
+        if (line >= l.getLineCount()) line = l.getLineCount() - 1;
+        int off = l.getOffsetForHorizontal(line, px - margin);
+        off = Math.max(0, Math.min(off, l.getText().length()));
+        int base = scrollMode ? 0 : starts[index];
+        return base + off;
+    }
+
     /** 整章布局命中缓存时返回，供触点映射和外部查询用。 */
     private Layout wholeLayout() {
         int w = contentWidth();
@@ -802,6 +822,7 @@ public class PageView extends View {
             canvas.translate(baseX, baseY - scrollY);
             l.draw(canvas);
             if (hasSelection()) drawSelection(canvas, l, 0);
+            if (hasSelection()) drawHandles(canvas, l, 0);
             canvas.restore();
         } else {
             l = ensureLayout();
@@ -921,14 +942,44 @@ public class PageView extends View {
                 downTime = System.currentTimeMillis();
                 movedFar = false;
                 longFired = false;
+                draggingHandle = 0;
                 scroller.forceFinished(true);
                 if (scrollMode && velocity != null) {
                     velocity.clear();
                     velocity.addMovement(event);
                 }
+                // 已有选区时先看是否按在某个把手上：是的话直接进拖把手模式，
+                // 不再等长按、也不当滚动。这是"拖动选择不了"的关键修复。
+                if (hasSelection()) {
+                    int h = handleHit(event.getX(), event.getY());
+                    if (h != 0) {
+                        draggingHandle = h;
+                        longFired = true;
+                        selecting = true;
+                        anchor = h == 1 ? selStart : selEnd - 1;
+                        handler.removeCallbacks(longPress);
+                        return true;
+                    }
+                }
                 handler.postDelayed(longPress, 420);
                 return true;
             case MotionEvent.ACTION_MOVE:
+                if (draggingHandle != 0) {
+                    int off = offsetForHandle(event.getX(), event.getY());
+                    if (off >= 0) {
+                        if (draggingHandle == 1) {
+                            // 拖起始端：左端跟手，不能超过结束端前一个字
+                            selStart = Math.min(off, selEnd - 1);
+                        } else {
+                            // 拖结束端：右端跟手，不能超过起始端后一个字
+                            selEnd = Math.max(off + 1, selStart + 1);
+                        }
+                        invalidate();
+                    }
+                    if (Math.abs(event.getY() - downY) > dp(64)) autoScrollWhileSelecting(event.getY());
+                    lastY = event.getY();
+                    return true;
+                }
                 if (scrollMode) {
                     float y = event.getY();
                     float dy = y - lastY;
@@ -940,9 +991,7 @@ public class PageView extends View {
                             movedFar = true;
                             handler.removeCallbacks(longPress);
                         }
-                        if (movedFar) {
-                            scrollBy(-(int) dy);
-                        }
+                        if (movedFar) scrollBy(-(int) dy);
                     }
                     lastY = y;
                     return true;
@@ -956,6 +1005,13 @@ public class PageView extends View {
                 return true;
             case MotionEvent.ACTION_UP:
                 handler.removeCallbacks(longPress);
+                if (draggingHandle != 0) {
+                    draggingHandle = 0;
+                    // 拖完把手：更新菜单里的选区文字
+                    notifySelection();
+                    recycleVelocity();
+                    return true;
+                }
                 if (scrollMode && movedFar && !selecting && !longFired && velocity != null) {
                     velocity.computeCurrentVelocity(1000);
                     int vy = (int) -velocity.getYVelocity();
@@ -981,6 +1037,28 @@ public class PageView extends View {
             velocity.recycle();
             velocity = null;
         }
+    }
+
+    /**
+     * 判断触点是否落在选区把手上。返回 1=起始端，-1=结束端，0=没命中。
+     * 手柄画在 (x, lineBottom+dp(8))，x 是字符的水平位置；命中半径放宽到 dp(28)，
+     * 手指粗也好点中。滚动模式下要把 scrollY 换算回布局坐标。
+     */
+    private int handleHit(float px, float py) {
+        Layout l = scrollMode ? fullLayout() : wholeLayout();
+        if (l == null) return 0;
+        int base = scrollMode ? 0 : starts[index];
+        int radius = dp(28);
+        int[][] ends = {{selStart, 1}, {selEnd - 1, -1}};
+        for (int[] spec : ends) {
+            int rel = Math.max(0, Math.min(spec[0] - base, l.getText().length() - 1));
+            int line = l.getLineForOffset(rel);
+            if (line < 0 || line >= l.getLineCount()) continue;
+            float x = l.getPrimaryHorizontal(rel) + (scrollMode ? margin : margin);
+            float y = l.getLineBottom(line) + dp(8) + (scrollMode ? margin - scrollY : margin);
+            if (Math.abs(px - x) <= radius && Math.abs(py - y) <= radius) return spec[1];
+        }
+        return 0;
     }
 
     /** 选中状态下拖到屏幕边缘自动滚屏，方便选到更远处的字。 */
