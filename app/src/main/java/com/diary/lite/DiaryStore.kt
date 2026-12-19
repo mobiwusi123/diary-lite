@@ -42,4 +42,45 @@ class DiaryStore(private val ctx: Context) {
     }
 
     fun rawFile(): File = file
+
+    companion object {
+        /**
+         * 阅读器「写想法」专用：把想法直接存成一条本地日记，不走微信读书云端。
+         * 供 Java 的 ReaderActivity 调用（@JvmStatic）。
+         *
+         * @param quote    摘录的原文（可能为空）
+         * @param thought  用户写的想法
+         * @param source   来源，例如《书名》·章节名
+         * @return 新建日记的 uuid
+         */
+        @JvmStatic
+        fun addThoughtFromReader(
+            ctx: Context,
+            quote: String,
+            thought: String,
+            source: String
+        ): String {
+            val store = DiaryStore(ctx)
+            val now = System.currentTimeMillis()
+            val body = StringBuilder()
+            if (quote.isNotBlank()) {
+                body.append("「").append(quote.trim()).append("」\n\n")
+            }
+            body.append(thought.trim())
+            if (source.isNotBlank()) {
+                body.append("\n\n—— 来自 ").append(source)
+            }
+            val diary = Diary(
+                content = body.toString(),
+                createTime = now,
+                updateTime = now,
+                device = ThemePrefs.deviceName(),
+                tag = "阅读想法"
+            )
+            val list = store.loadAll().toMutableList()
+            list.add(0, diary)
+            store.save(list)
+            return diary.uuid
+        }
+    }
 }

@@ -2227,8 +2227,11 @@ public class ReaderActivity extends Activity implements PageView.Callback,
             dismissSelMenu();
             return;
         }
+        String mark = markTextAt(start, end);
+        // 写过想法的原文：优先直接弹本地日记里的想法，不碰微信读书云端
+        if (showDiaryThoughtsForMark(mark)) return;
         if (kind == PageView.HL_CLOUD) {
-            showThoughts(markTextAt(start, end));
+            showThoughts(mark);
         } else {
             showMarkActions(start, end);
         }
@@ -2238,6 +2241,60 @@ public class ReaderActivity extends Activity implements PageView.Callback,
         int from = Math.max(0, start);
         int to = Math.min(currentText.length(), end);
         return from < to ? currentText.substring(from, to) : "";
+    }
+
+    /**
+     * 点划线原文：直接从本地日记里找 tag=「阅读想法」的条目并显示，
+     * 不走微信读书云端，也不用退出阅读页。返回是否命中。
+     */
+    private boolean showDiaryThoughtsForMark(String mark) {
+        if (mark == null || mark.trim().isEmpty()) return false;
+        final String key = mark.trim();
+        List<com.diary.lite.Diary> all = new com.diary.lite.DiaryStore(this).loadAll();
+        List<String> hits = new ArrayList<String>();
+        for (com.diary.lite.Diary d : all) {
+            if (d.isDeleted() || !"阅读想法".equals(d.getTag())) continue;
+            String c = d.getContent();
+            if (c == null || c.isEmpty()) continue;
+            String quote = null;
+            if (c.startsWith("「")) {
+                int end = c.indexOf('」');
+                if (end > 1) quote = c.substring(1, end).trim();
+            }
+            if (quote == null || quote.isEmpty()) continue;
+            boolean match = quote.equals(key)
+                    || (key.length() >= 2 && quote.contains(key))
+                    || (quote.length() >= 2 && key.contains(quote));
+            if (!match) continue;
+            // 想法正文 = 去掉引用行和「—— 来自」行后的中间部分
+            String body = c;
+            int nl = c.indexOf('\n');
+            if (nl >= 0) body = c.substring(nl).trim();
+            int src = body.indexOf("—— 来自");
+            if (src >= 0) body = body.substring(0, src).trim();
+            hits.add(body);
+            if (hits.size() >= 5) break;   // loadAll 头插，前面就是最新的
+        }
+        if (hits.isEmpty()) return false;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < hits.size(); i++) {
+            if (i > 0) sb.append("\n\n—————\n\n");
+            sb.append(hits.get(i));
+        }
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        ScrollView sc = new ScrollView(this);
+        TextView tv = Ui.text(this, sb.toString(), 14, Ui.INK);
+        tv.setPadding(dp(20), dp(14), dp(20), dp(14));
+        sc.addView(tv);
+        box.addView(sc, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(360)));
+        new AlertDialog.Builder(this)
+                .setTitle("「" + ellipsis(mark, 18) + "」· 我的想法")
+                .setView(box)
+                .setPositiveButton("关闭", null)
+                .show();
+        return true;
     }
 
     /** 长按选择后的浮动操作条：划线 / 写想法 / 复制 / 查询，贴在选区上方。 */
@@ -2337,13 +2394,13 @@ public class ReaderActivity extends Activity implements PageView.Callback,
         }
     }
 
-    /** 写想法：弹输入框，发布默认私密（isPrivate=1），走 /web/review/add。 */
+    /** 写想法：弹输入框，保存为一条本地日记，不接触微信读书云端。 */
     private void writeThought() {
         pageView.clearSelection();
         writeThoughtAt(selAnchorStart, selAnchorEnd);
     }
 
-    /** 对一段已有文字（选区或已有划线）写想法，摘录取该段原文。 */
+    /** 对一段已有文字（选区或已有划线）写想法，摘录取该段原文，存成日记。 */
     private void writeThoughtAt(final int anchorS, final int anchorE) {
         final String mark = markTextAt(anchorS, anchorE);
         LinearLayout box = new LinearLayout(this);
@@ -2354,65 +2411,41 @@ public class ReaderActivity extends Activity implements PageView.Callback,
         quote.setPadding(0, 0, 0, dp(10));
         box.addView(quote);
         final EditText input = new EditText(this);
-        input.setHint("写下你的想法（发布后仅自己可见）");
+        input.setHint("写下你的想法");
         input.setMinLines(3);
         input.setGravity(Gravity.TOP);
         box.addView(input, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        TextView tip = Ui.text(this, "想法同步到微信读书云端，官方 App 的「热门想法」不展示私密内容",
+        TextView tip = Ui.text(this, "保存到日记，不会同步到微信读书",
                 10.5f, Ui.LIGHT);
         tip.setPadding(0, dp(8), 0, dp(4));
         box.addView(tip);
         new AlertDialog.Builder(this)
                 .setTitle("写想法")
                 .setView(box)
-                .setPositiveButton("发布", new android.content.DialogInterface.OnClickListener() {
+                .setPositiveButton("保存到日记", new android.content.DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(android.content.DialogInterface d, int w) {
                         final String content = input.getText().toString().trim();
                         if (content.length() == 0) return;
-                        // 想法只写云端：本地书没有云端 bookId，登录后也不认，直接说明，
-                        // 别发一个注定失败的请求再弹「被拒绝」。
-                        if (LocalBooks.isLocal(bookId)) {
-                            brief("本地书的想法暂不支持同步到微信读书", 2200);
-                            return;
-                        }
-                        if (!api.loggedIn()) {
-                            brief("请先登录微信读书，再发布想法", 2200);
-                            return;
-                        }
-                        final String chapterUid =
-                                String.valueOf(chapters.get(chapterIndex).get("uid"));
-                        final int s = anchorS;
-                        final int e = anchorE;
-                        new Thread(new Runnable() {
-                            @Override
-                            public void run() {
-                                try {
-                                    String range = "0-0";
-                                    int[] rg = Protocol.htmlRange(
-                                            chapterHtml, currentText, s, e);
-                                    if (rg != null) range = rg[0] + "-" + rg[1];
-                                    api.addReview(bookId, chapterUid, chapterIndex,
-                                            fetchVer(), range, mark, content);
-                                    ui.post(new Runnable() {
-                                        @Override
-                                        public void run() {
-                                            brief("想法已同步");
-                                        }
-                                    });
-                                } catch (final Exception ex) {
-                                    ui.post(new Runnable() {
-                                        @Override
-                                        public void run() {
-                                            String why = ex.getMessage();
-                                            if (why == null || why.length() == 0) why = "网络异常";
-                                            brief("想法未发布：" + why, 2200);
-                                        }
-                                    });
-                                }
+                        String source = "";
+                        if (bookTitle.length() > 0) {
+                            source = "《" + bookTitle + "》";
+                            if (chapterTitle != null && chapterTitle.length() > 0) {
+                                source += " · " + chapterTitle;
                             }
-                        }).start();
+                        } else if (chapterTitle != null && chapterTitle.length() > 0) {
+                            source = chapterTitle;
+                        }
+                        try {
+                            com.diary.lite.DiaryStore.addThoughtFromReader(
+                                    ReaderActivity.this, mark, content, source);
+                            brief("想法已存到日记", 1600);
+                        } catch (Exception ex) {
+                            String why = ex.getMessage();
+                            if (why == null || why.length() == 0) why = "保存失败";
+                            brief("保存失败：" + why, 2200);
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
