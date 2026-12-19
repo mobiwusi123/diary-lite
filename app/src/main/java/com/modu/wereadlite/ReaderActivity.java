@@ -393,7 +393,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
                 store.setScrollMode(scrollMode);
                 pageView.setScrollMode(scrollMode);
                 refreshFlipBtn();
-                brief(scrollMode ? "已切换为上下滑动翻页" : "已切换为左右点击翻页");
+                brief(scrollMode ? "已切换为上下连续滚动" : "已切换为左右点击翻页");
             }
         });
         refreshFlipBtn();
@@ -410,7 +410,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
             View c = flipBtn.getChildAt(i);
             if (c instanceof NavIcon) ((NavIcon) c).setInk(scrollMode ? Ui.INK : Ui.LIGHT);
         }
-        flipBtn.setContentDescription(scrollMode ? "当前：上下滑动翻页" : "当前：左右点击翻页");
+        flipBtn.setContentDescription(scrollMode ? "当前：上下连续滚动" : "当前：左右点击翻页");
     }
 
     private LinearLayout.LayoutParams topSlot() {
