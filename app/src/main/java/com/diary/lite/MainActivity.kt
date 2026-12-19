@@ -596,12 +596,13 @@ fun DiaryApp(
         refreshKey = annotationVersion
     )
     readerBook?.let { book ->
-        BookReaderScreen(
-            book = book,
-            bookStore = bookshelfStore,
-            annotationStore = annotationStore,
-            onDismiss = { readerBook = null; shelfRefresh++ }
-        )
+        LaunchedEffect(book.id) {
+            val intent = android.content.Intent(ctx, NativeBookReaderActivity::class.java)
+                .putExtra("book_id", book.id)
+            ctx.startActivity(intent)
+            readerBook = null
+            shelfRefresh++
+        }
     }
 
     if (showSettings) SettingsDialog(
