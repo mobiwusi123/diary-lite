@@ -771,6 +771,9 @@ public class ReaderActivity extends Activity implements PageView.Callback,
                     public void onClick(View v) {
                         marks.remove(it);
                         saveMarks();
+                        com.diary.lite.ReadingMarks.removeBookmark(ReaderActivity.this, bookId,
+                                it.uid, it.idx, it.off);
+                        com.diary.lite.MarkSync.kick(ReaderActivity.this);
                         bindNotes();
                     }
                 });
@@ -1692,6 +1695,9 @@ public class ReaderActivity extends Activity implements PageView.Callback,
                 public void onClick(View view) {
                     Bookmarks.remove(marks, m);
                     saveMarks();
+                    com.diary.lite.ReadingMarks.removeBookmark(ReaderActivity.this, bookId,
+                            m.uid, m.idx, m.off);
+                    com.diary.lite.MarkSync.kick(ReaderActivity.this);
                     buildTocRows("");
                     tocAdapter.notifyDataSetChanged();
                     refreshBookmarkList();
@@ -1739,6 +1745,10 @@ public class ReaderActivity extends Activity implements PageView.Callback,
         loadMarks();
         boolean added = Bookmarks.toggle(marks, it);
         saveMarks();
+        if (!added) {
+            com.diary.lite.ReadingMarks.removeBookmark(this, bookId, it.uid, it.idx, it.off);
+        }
+        com.diary.lite.MarkSync.kick(this);
         Toast.makeText(this, added ? "已添加书签 · 目录里可直接看到" : "已取消书签",
                 Toast.LENGTH_SHORT).show();
         // 工具条添加时目录抽屉没开也要保证 marks 最新；开着就重建内联行
@@ -1844,8 +1854,11 @@ public class ReaderActivity extends Activity implements PageView.Callback,
                 @Override
                 public void onClick(View v) {
                     if (position < marks.size()) {
-                        marks.remove(position);
+                        Bookmarks.Item gone = marks.remove(position);
                         saveMarks();
+                        com.diary.lite.ReadingMarks.removeBookmark(ReaderActivity.this, bookId,
+                                gone.uid, gone.idx, gone.off);
+                        com.diary.lite.MarkSync.kick(ReaderActivity.this);
                         refreshBookmarkList();
                     }
                 }
@@ -2361,6 +2374,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
             Highlights.add(localMarks, it);
             persistMarks();
         }
+        com.diary.lite.MarkSync.kick(this);
         applyHighlights();
         // 不再弹「已划线」提示：灰底高亮本身就是反馈，
         // 而且提示层是全屏白底，在墨水屏上就是一次白屏闪。
@@ -2511,6 +2525,8 @@ public class ReaderActivity extends Activity implements PageView.Callback,
             Highlights.remove(localMarks, it.uid, it.start, it.end);
             persistMarks();
         }
+        com.diary.lite.ReadingMarks.removeHighlight(this, bookId, it.idx, it.start, it.end);
+        com.diary.lite.MarkSync.kick(this);
         applyHighlights();
         brief("已删除划线");
         if (it.rid.length() > 0) {

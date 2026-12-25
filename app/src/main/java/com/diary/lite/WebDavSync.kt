@@ -387,6 +387,46 @@ class WebDavSync(private val ctx: Context) {
         }
     }
 
+    // ── 阅读标注（annotations.json + 书本划线/书签） ──
+
+    private fun marksUrl() = fileUrl("reading-marks.json")
+
+    /** 拉取云端阅读标注；没有就返回 null */
+    fun pullReadingMarks(): JSONObject? {
+        val req = Request.Builder().url(marksUrl())
+            .header("Authorization", auth()).get().build()
+        client.newCall(req).execute().use { r ->
+            if (r.code == 404) return null
+            if (!r.isSuccessful) throw Exception("拉取标注失败 HTTP ${r.code}")
+            val body = r.body?.string() ?: return null
+            return runCatching { JSONObject(body) }.getOrNull()
+        }
+    }
+
+    /** 上传阅读标注（整份快照），带 ETag 乐观锁 */
+    fun pushReadingMarks(snapshot: JSONObject, ifMatch: String? = null) {
+        ensureDir()
+        val builder = Request.Builder().url(marksUrl())
+            .header("Authorization", auth())
+            .put(snapshot.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+        if (ifMatch != null) builder.header("If-Match", ifMatch)
+        client.newCall(builder.build()).execute().use {
+            if (it.code == 412) throw Exception("云端已被其他设备修改，请重试同步")
+            if (!it.isSuccessful) throw Exception("上传标注失败 HTTP ${it.code}")
+        }
+    }
+
+    /** 云端阅读标注的 ETag（404 返回 null） */
+    fun readingMarksEtag(): String? {
+        val req = Request.Builder().url(marksUrl())
+            .header("Authorization", auth()).head().build()
+        return runCatching {
+            client.newCall(req).execute().use { r ->
+                if (r.code == 404) null else r.header("ETag")
+            }
+        }.getOrNull()
+    }
+
     /** 解码本地图片文件，按 longEdge 缩放（长边不超过 longEdge，inSampleSize 采样） */
     fun decodeFile(f: File, longEdge: Int = 1400): android.graphics.Bitmap? = runCatching {
         val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }

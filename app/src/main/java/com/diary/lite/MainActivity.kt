@@ -134,6 +134,21 @@ fun AppRoot(
         }
     }
 
+    // 从原生阅读器回来：刷新标注汇总，并把刚划的线推到云端
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = object : androidx.lifecycle.LifecycleEventObserver {
+            override fun onStateChanged(source: androidx.lifecycle.LifecycleOwner, event: androidx.lifecycle.Lifecycle.Event) {
+                if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                    state.bumpAnnotations()
+                    state.syncMarksQuiet()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     val selected = selectedUuid?.let { state.find(it) }
     val notify: (String, Tone) -> Unit = { t, tone -> state.notify(t, tone) }
 
@@ -242,7 +257,7 @@ fun AppRoot(
                         onImport = { state.importJson(it) },
                         onNotice = notify,
                         onBack = { showSettings = false; state.refresh() },
-                        versionName = "2.9",
+                        versionName = "2.10",
                     )
                 } else when (tab) {
                     Tab.TIMELINE -> {
@@ -371,6 +386,7 @@ fun AppRoot(
             initialDiaryUuid = readerUuid,
             onDismiss = { showReader = false },
             onEdit = { target -> showReader = false; openEditor(target) },
+            onMarksChanged = { state.syncMarksQuiet() },
         )
     }
 
@@ -383,6 +399,7 @@ fun AppRoot(
             onOpenBook = { book -> showNotes = false; readerBook = book },
             onOpenDiary = { diary -> showNotes = false; tab = Tab.TIMELINE; openDetail(diary) },
             refreshKey = state.annotationVersion,
+            onMarksChanged = { state.syncMarksQuiet(); state.bumpAnnotations() },
         )
     }
 

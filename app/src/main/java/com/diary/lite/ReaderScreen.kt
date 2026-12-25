@@ -64,6 +64,7 @@ fun ReaderScreen(
     initialDiaryUuid: String? = null,
     onDismiss: () -> Unit,
     onEdit: (Diary) -> Unit,
+    onMarksChanged: () -> Unit = {},
 ) {
     val p = palette()
     val entries = remember(diaries) {
@@ -103,6 +104,7 @@ fun ReaderScreen(
     fun persist(next: List<Annotation>) {
         annotations = next
         annotationStore.save(next + annotationStore.loadAll().filterNot { it.diaryUuid == diary?.uuid })
+        onMarksChanged()
     }
 
     val selection = fieldValue.selection

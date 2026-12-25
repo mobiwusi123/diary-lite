@@ -58,6 +58,9 @@ class AppState(
     /** 书架数据变了（打开过书、删过书），让书架页重读 */
     fun bumpShelf() { shelfVersion++ }
 
+    /** 标注数据变了（划了线、删了线），让汇总页重读 */
+    fun bumpAnnotations() { annotationVersion++ }
+
     fun refresh() {
         diaries = store.load().sortedByDescending { it.createTime }
     }
@@ -162,6 +165,18 @@ class AppState(
         pushQuiet(all, "底色已改", "底色已改，云端稍后同步")
     }
 
+    // ── 阅读标注（annotations.json + 书本划线/书签） ──
+    private val appCtx: Context = store.ctxForImages()
+
+    /** 划完线 / 删完线后静默推一次，不打断当前操作 */
+    fun syncMarksQuiet() {
+        if (!hasAccount) return
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching { MarkSync.sync(appCtx) }.isSuccess }
+            if (ok) lastSyncAt = System.currentTimeMillis()
+        }
+    }
+
     // ── 同步 ──
     fun sync(silent: Boolean = false) {
         if (!hasAccount) {
@@ -190,6 +205,7 @@ class AppState(
                     val up = dav.uploadMissing(merged)
                     store.save(merged)
                     val books = runCatching { dav.syncBooks(bookStore) }
+                    val marks = runCatching { MarkSync.sync(appCtx) }
                     val alive = merged.count { !it.isDeleted }
                     val text = buildString {
                         append("同步完成，共 $alive 篇")
@@ -199,8 +215,9 @@ class AppState(
                             if (b.downloaded > 0) append("，下载书籍 ${b.downloaded} 本")
                             if (b.removed > 0) append("，清理书籍 ${b.removed} 本")
                         }.onFailure { append("；书籍同步失败：${it.message ?: "未知错误"}") }
+                        marks.onFailure { append("；标注同步失败：${it.message ?: "未知错误"}") }
                     }
-                    text to books.isSuccess
+                    text to (books.isSuccess && marks.isSuccess)
                 }
             }
             refresh()

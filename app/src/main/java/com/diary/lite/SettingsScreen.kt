@@ -116,7 +116,7 @@ fun SettingsScreen(
             val msg = withContext(Dispatchers.IO) {
                 runCatching {
                     val text = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
-                    val (added, total) = annotationStore.importJson(text)
+                    val (added, total) = ReadingMarks.importJson(ctx, annotationStore, text)
                     if (total == 0) "导入失败：不是有效的标注文件" to false
                     else "导入完成：新增 $added 条，共 $total 条" to true
                 }.getOrElse { "导入失败：${it.message}" to false }
@@ -314,11 +314,12 @@ fun SettingsScreen(
                 Hairline(Modifier.padding(horizontal = Dim.pad))
                 SettingRow(
                     title = "导出阅读标注",
-                    subtitle = "划线和笔记，存成 annotations.json",
+                    subtitle = "日记划线和书本划线，存成 annotations.json",
                     icon = Icons.Default.Bookmarks,
                     onClick = {
-                        val json = annotationStore.exportJson()
-                        if (json == "[]") onNotice("还没有划线或笔记可导出", Tone.WARN)
+                        val json = ReadingMarks.exportJson(ctx, annotationStore)
+                        val total = annotationStore.loadAll().size + ReadingMarks.bookAnnotations(ctx).size
+                        if (total == 0) onNotice("还没有划线或笔记可导出", Tone.WARN)
                         else Share.shareFile(ctx, "annotations.json", json)
                     },
                 )

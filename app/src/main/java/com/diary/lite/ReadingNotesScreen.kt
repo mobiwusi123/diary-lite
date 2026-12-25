@@ -57,9 +57,13 @@ fun ReadingNotesScreen(
     onOpenBook: (Book) -> Unit,
     onOpenDiary: (Diary) -> Unit,
     refreshKey: Int = 0,
+    onMarksChanged: () -> Unit = {},
 ) {
     val p = palette()
-    var annotations by remember(refreshKey) { mutableStateOf(annotationStore.loadAll()) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var annotations by remember(refreshKey) {
+        mutableStateOf(annotationStore.loadAll() + ReadingMarks.bookAnnotations(ctx))
+    }
     var onlyNotes by remember { mutableStateOf(false) }
 
     val items = remember(annotations, diaries, books, onlyNotes) {
@@ -140,8 +144,17 @@ fun ReadingNotesScreen(
                                 if (b != null) onOpenBook(b) else if (d != null) onOpenDiary(d)
                             },
                             onDelete = {
-                                annotationStore.remove(item.a.id)
-                                annotations = annotations.filterNot { it.id == item.a.id }
+                                val a = item.a
+                                if (a.id.startsWith("hl:")) {
+                                    // 书本划线：原生阅读器那边存的，按书+章+起止删
+                                    val bookId = a.diaryUuid.removePrefix("book:").substringBefore(":chapter:")
+                                    val chapter = a.diaryUuid.substringAfterLast(":chapter:").toIntOrNull() ?: 0
+                                    ReadingMarks.removeHighlight(ctx, bookId, chapter, a.start, a.end)
+                                } else {
+                                    annotationStore.remove(a.id)
+                                }
+                                annotations = annotations.filterNot { it.id == a.id }
+                                onMarksChanged()
                             },
                         )
                     }
