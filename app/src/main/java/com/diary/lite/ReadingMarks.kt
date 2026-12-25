@@ -198,12 +198,18 @@ object ReadingMarks {
 
         val books = snapshot.optJSONObject("books") ?: JSONObject()
         val ed = sp(ctx).edit()
+        val present = HashSet<String>()
         books.keys().forEach { id ->
             val b = books.optJSONObject(id) ?: return@forEach
+            present.add(id)
             ed.putString(HL + id, array(list(b.optJSONArray("highlights"))).toString())
             ed.putString(BM + id, array(list(b.optJSONArray("bookmarks"))).toString())
             ed.putString(DEL_HL + id, array(list(b.optJSONArray("deletedHighlights"))).toString())
             ed.putString(DEL_BM + id, array(list(b.optJSONArray("deletedBookmarks"))).toString())
+        }
+        // 快照里没有的书：本地残留的 key 一起清掉，别留孤立的划线
+        bookIds(ctx).filter { it !in present }.forEach { id ->
+            ed.remove(HL + id).remove(BM + id).remove(DEL_HL + id).remove(DEL_BM + id)
         }
         ed.commit()
     }

@@ -36,6 +36,19 @@ object MarkSync {
             } else {
                 dav.pushReadingMarks(merged)
             }
+            // 只保留书架里真实存在的书：已删的书、测试残留的 key 不往云端带
+            val known = HashSet<String>()
+            runCatching { BookStore(app).loadAll().forEach { known.add(it.id) } }
+            val booksObj = merged.optJSONObject("books")
+            if (booksObj != null) {
+                val stale = ArrayList<String>()
+                val keys = booksObj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    if (k !in known) stale.add(k)
+                }
+                stale.forEach { booksObj.remove(it) }
+            }
             ReadingMarks.applySnapshot(app, merged)
             val books = merged.optJSONObject("books")
             var hl = 0
