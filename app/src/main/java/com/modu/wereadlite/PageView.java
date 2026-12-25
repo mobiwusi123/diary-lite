@@ -11,8 +11,8 @@ import android.text.Spanned;
 import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.text.TextUtils;
-import android.text.style.BackgroundColorSpan;
 import android.text.style.LeadingMarginSpan;
+import android.text.style.UnderlineSpan;
 import android.util.TypedValue;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
@@ -71,8 +71,6 @@ public class PageView extends View {
     private int footerColor = Color.BLACK;
     private int captionColor = 0xFF8A8A8A;
     private int handleColor = 0xFF444444;
-    private int localHlColor = 0x33000000;
-    private int cloudHlColor = 0x1E000000;
     private int selHlColor = 0x4A000000;
     private boolean night;
 
@@ -157,8 +155,6 @@ public class PageView extends View {
             footerColor = 0xFF9AA2AE;
             captionColor = 0xFF7C8494;
             handleColor = 0xFFB9C0CB;
-            localHlColor = 0x33FFFFFF;
-            cloudHlColor = 0x1AFFFFFF;
             selHlColor = 0x4DFFFFFF;
             setBackgroundColor(0xFF15171B);
         } else {
@@ -167,8 +163,6 @@ public class PageView extends View {
             footerColor = Color.BLACK;
             captionColor = 0xFF8A8A8A;
             handleColor = 0xFF444444;
-            localHlColor = 0x33000000;
-            cloudHlColor = 0x1E000000;
             selHlColor = 0x4A000000;
             setBackgroundColor(Color.WHITE);
         }
@@ -520,7 +514,7 @@ public class PageView extends View {
             para = i + 1;
             fresh = true;
         }
-        // 划线底色作为 span 进布局，滚动/分页时都跟着正文一起画，位置最准。
+        // 划线作为 span 进布局，滚动/分页时都跟着正文一起画，位置最准。
         applyHighlightSpans(ssb, start);
         return ssb;
     }
@@ -535,15 +529,15 @@ public class PageView extends View {
         return (int) w;
     }
 
+    /** 划线：在文字下方画一条线（系统下划线），不铺底色。 */
     private void applyHighlightSpans(SpannableStringBuilder ssb, int pageStart) {
         int pageEnd = pageStart + ssb.length();
         for (int i = 0; i + 1 < hlRanges.length; i += 2) {
             int s = Math.max(hlRanges[i], pageStart);
             int e = Math.min(hlRanges[i + 1], pageEnd);
             if (e <= s) continue;
-            int kind = i / 2 < hlKinds.length ? hlKinds[i / 2] : HL_CLOUD;
-            ssb.setSpan(new BackgroundColorSpan(kind == HL_LOCAL ? localHlColor : cloudHlColor),
-                    s - pageStart, e - pageStart, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            ssb.setSpan(new UnderlineSpan(), s - pageStart, e - pageStart,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
     }
 
@@ -1122,4 +1116,5 @@ public class PageView extends View {
     private int dp(int v) {
         return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
     }
+
 }

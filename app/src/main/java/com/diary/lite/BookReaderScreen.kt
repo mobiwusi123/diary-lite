@@ -419,8 +419,7 @@ fun BookReaderScreen(
                     append(chapterText)
                     annotations.filter { Annotations.isAnchorValid(it, chapterText) }.forEach { a ->
                         addStyle(
-                            SpanStyle(background = if (pageTheme == BookPageTheme.WHITE || pageTheme == BookPageTheme.SEPIA)
-                                Color(0x55EBD45A) else Color(0x55C8CCD4)),
+                            SpanStyle(textDecoration = TextDecoration.Underline),
                             a.start.coerceIn(0, chapterText.length),
                             a.end.coerceIn(0, chapterText.length),
                         )

@@ -88,14 +88,9 @@ fun ReaderScreen(
     val rendered = remember(diary?.uuid, content, annotations) {
         buildAnnotatedString {
             append(content)
+            // 划线只画字下面那条线，不铺色块
             annotations.filter { Annotations.isAnchorValid(it, content) }.forEach { a ->
-                val color = when (a.color) {
-                    "green" -> Color(0x663ECF8E)
-                    "blue" -> Color(0x665EA7F5)
-                    "pink" -> Color(0x66F080A8)
-                    else -> Color(0x66F4D35E)
-                }
-                addStyle(SpanStyle(background = color, textDecoration = TextDecoration.Underline), a.start, a.end)
+                addStyle(SpanStyle(textDecoration = TextDecoration.Underline), a.start, a.end)
             }
         }
     }
