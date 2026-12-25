@@ -86,167 +86,211 @@ fun CalendarPane(
     val monthCount = remember(marked, y, mo) {
         (1..maxDay).sumOf { marked["$y-$mo-$it"] ?: 0 }
     }
+    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 840
+    if (wide) {
+        Row(modifier.fillMaxSize()) {
+            Column(
+                Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
+                    .padding(horizontal = Dim.page, vertical = 12.dp),
+            ) {
+                MonthGridCard(
+                    y = y, mo = mo, maxDay = maxDay, startDow = startDow,
+                    marked = marked, isThisMonth = isThisMonth,
+                    todayDay = today.get(Calendar.DAY_OF_MONTH),
+                    selected = selected,
+                    onSelect = { selected = it },
+                    onPrev = { month = (month.clone() as Calendar).apply { add(Calendar.MONTH, -1) } },
+                    onNext = { month = (month.clone() as Calendar).apply { add(Calendar.MONTH, 1) } },
+                    monthCount = monthCount,
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "圆点是有记录的日子，点任意一天看当天日记",
+                    fontSize = 11.sp,
+                    fontFamily = Fonts.cn,
+                    color = p.sub,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(p.card)
+                    .padding(horizontal = Dim.page),
+            ) {
+                DayList(diaries = diaries, selected = selected, onOpen = onOpen, hint = "左边挑个有圆点的日子看看")
+            }
+        }
+    } else {
+        // 手机竖屏：月历在上，当天日记在下
+        Column(modifier.fillMaxSize()) {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState())
+                    .padding(horizontal = Dim.page, vertical = 12.dp),
+            ) {
+                MonthGridCard(
+                    y = y, mo = mo, maxDay = maxDay, startDow = startDow,
+                    marked = marked, isThisMonth = isThisMonth,
+                    todayDay = today.get(Calendar.DAY_OF_MONTH),
+                    selected = selected,
+                    onSelect = { selected = it },
+                    onPrev = { month = (month.clone() as Calendar).apply { add(Calendar.MONTH, -1) } },
+                    onNext = { month = (month.clone() as Calendar).apply { add(Calendar.MONTH, 1) } },
+                    monthCount = monthCount,
+                )
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .background(p.card)
+                    .padding(horizontal = Dim.page),
+            ) {
+                DayList(diaries = diaries, selected = selected, onOpen = onOpen, hint = "上面挑个有圆点的日子看看")
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayList(diaries: List<Diary>, selected: Long, onOpen: (Diary) -> Unit, hint: String) {
+    val p = palette()
     val dayDiaries = remember(diaries, selected) {
         diaries.filter { Dates.sameDay(it.createTime, selected) }.sortedByDescending { it.createTime }
     }
-
-    Row(modifier.fillMaxSize()) {
-        Column(
-            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
-                .padding(horizontal = Dim.page, vertical = 12.dp),
-        ) {
-            AppCard {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { month = (month.clone() as Calendar).apply { add(Calendar.MONTH, -1) } }) {
-                        Icon(Icons.Default.ChevronLeft, "上月", tint = p.textDark)
-                    }
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$y 年 ${mo + 1} 月", fontSize = 17.sp, fontFamily = Fonts.cn,
-                            fontWeight = FontWeight.Bold, color = p.textDark)
-                        Text("本月 $monthCount 篇", fontSize = 11.sp, fontFamily = Fonts.cn, color = p.sub)
-                    }
-                    IconButton(onClick = { month = (month.clone() as Calendar).apply { add(Calendar.MONTH, 1) } }) {
-                        Icon(Icons.Default.ChevronRight, "下月", tint = p.textDark)
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-                Row(Modifier.fillMaxWidth()) {
-                    listOf("一", "二", "三", "四", "五", "六", "日").forEachIndexed { i, label ->
-                        Text(
-                            label,
-                            Modifier.weight(1f),
-                            fontSize = 11.sp,
-                            fontFamily = Fonts.cn,
-                            color = if (i >= 5) p.primary else p.sub,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                var day = 1
-                var dow = 0
-                while (day <= maxDay) {
-                    Row(Modifier.fillMaxWidth().height(46.dp)) {
-                        for (i in 0..6) {
-                            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                                if (dow >= startDow && day <= maxDay) {
-                                    val cur = day
-                                    val cnt = marked["$y-$mo-$cur"] ?: 0
-                                    val ms = Dates.dayStart(y, mo, cur)
-                                    val isToday = isThisMonth && cur == today.get(Calendar.DAY_OF_MONTH)
-                                    val isSel = Dates.sameDay(ms, selected)
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                when {
-                                                    isSel -> p.primary
-                                                    isToday -> p.primarySoft
-                                                    else -> Color.Transparent
-                                                }
-                                            )
-                                            .then(
-                                                if (isToday && !isSel) Modifier.border(1.dp, p.primary, CircleShape)
-                                                else Modifier
-                                            )
-                                            .clickable { selected = ms },
-                                        verticalArrangement = Arrangement.Center,
-                                    ) {
-                                        Text(
-                                            "$cur",
-                                            fontSize = 13.sp,
-                                            fontFamily = Fonts.num,
-                                            color = when {
-                                                isSel -> p.onPrimary
-                                                isToday -> p.primaryDark
-                                                else -> p.text
-                                            },
-                                        )
-                                        if (cnt > 0) {
-                                            Spacer(Modifier.height(2.dp))
-                                            Box(
-                                                Modifier.size(4.dp).clip(CircleShape)
-                                                    .background(if (isSel) p.onPrimary else p.primary)
-                                            )
-                                        }
-                                    }
-                                    day++
-                                }
-                                dow++
-                            }
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                "圆点是有记录的日子，点任意一天看当天日记",
-                fontSize = 11.sp,
-                fontFamily = Fonts.cn,
-                color = p.sub,
-                modifier = Modifier.padding(horizontal = 4.dp),
+    Text(
+        Dates.date(selected),
+        fontSize = 17.sp,
+        fontFamily = Fonts.cn,
+        fontWeight = FontWeight.Bold,
+        color = p.textDark,
+        modifier = Modifier.padding(top = 16.dp),
+    )
+    Text(
+        if (dayDiaries.isEmpty()) "这一天没有记录" else "这一天写了 ${dayDiaries.size} 篇",
+        fontSize = 12.sp,
+        fontFamily = Fonts.cn,
+        color = p.sub,
+        modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
+    )
+    if (dayDiaries.isEmpty()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            EmptyState(
+                icon = Icons.Default.CalendarMonth,
+                title = "空白的一天",
+                subtitle = hint,
             )
         }
-
-        // 右侧：当天日记
-        Column(
-            Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .background(p.card)
-                .padding(horizontal = Dim.page),
+    } else {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Dim.listBottom),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                Dates.date(selected),
-                fontSize = 17.sp,
-                fontFamily = Fonts.cn,
-                fontWeight = FontWeight.Bold,
-                color = p.textDark,
-                modifier = Modifier.padding(top = 16.dp),
-            )
-            Text(
-                if (dayDiaries.isEmpty()) "这一天没有记录" else "这一天写了 ${dayDiaries.size} 篇",
-                fontSize = 12.sp,
-                fontFamily = Fonts.cn,
-                color = p.sub,
-                modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
-            )
-            if (dayDiaries.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    EmptyState(
-                        icon = Icons.Default.CalendarMonth,
-                        title = "空白的一天",
-                        subtitle = "左边挑个有圆点的日子看看",
+            items(dayDiaries, key = { it.uuid }) { d ->
+                AppCard(onClick = { onOpen(d) }, padding = androidx.compose.foundation.layout.PaddingValues(14.dp)) {
+                    if (d.displayTag.isNotBlank()) {
+                        Text(d.displayTag, fontSize = 12.sp, fontFamily = Fonts.cn,
+                            fontWeight = FontWeight.SemiBold, color = p.primaryDark)
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    Text(
+                        d.content.ifBlank { "（无内容）" },
+                        fontSize = 14.sp,
+                        fontFamily = Fonts.cn,
+                        color = p.text,
+                        lineHeight = 22.sp,
+                        maxLines = 5,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
+                    Spacer(Modifier.height(8.dp))
+                    Text(Dates.time(d.createTime), fontSize = 11.sp, fontFamily = Fonts.cn, color = p.sub)
                 }
-            } else {
-                LazyColumn(
-                    Modifier.fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Dim.listBottom),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(dayDiaries, key = { it.uuid }) { d ->
-                        AppCard(onClick = { onOpen(d) }, padding = androidx.compose.foundation.layout.PaddingValues(14.dp)) {
-                            if (d.displayTag.isNotBlank()) {
-                                Text(d.displayTag, fontSize = 12.sp, fontFamily = Fonts.cn,
-                                    fontWeight = FontWeight.SemiBold, color = p.primaryDark)
-                                Spacer(Modifier.height(6.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonthGridCard(
+    y: Int, mo: Int, maxDay: Int, startDow: Int,
+    marked: Map<String, Int>, isThisMonth: Boolean, todayDay: Int,
+    selected: Long, onSelect: (Long) -> Unit,
+    onPrev: () -> Unit, onNext: () -> Unit, monthCount: Int,
+) {
+    val p = palette()
+    AppCard {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onPrev) { Icon(Icons.Default.ChevronLeft, "上月", tint = p.textDark) }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("$y 年 ${mo + 1} 月", fontSize = 17.sp, fontFamily = Fonts.cn,
+                    fontWeight = FontWeight.Bold, color = p.textDark)
+                Text("本月 $monthCount 篇", fontSize = 11.sp, fontFamily = Fonts.cn, color = p.sub)
+            }
+            IconButton(onClick = onNext) { Icon(Icons.Default.ChevronRight, "下月", tint = p.textDark) }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth()) {
+            listOf("一", "二", "三", "四", "五", "六", "日").forEachIndexed { i, label ->
+                Text(
+                    label, Modifier.weight(1f), fontSize = 11.sp, fontFamily = Fonts.cn,
+                    color = if (i >= 5) p.primary else p.sub,
+                    fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        var day = 1
+        var dow = 0
+        while (day <= maxDay) {
+            Row(Modifier.fillMaxWidth().height(46.dp)) {
+                for (i in 0..6) {
+                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                        if (dow >= startDow && day <= maxDay) {
+                            val cur = day
+                            val cnt = marked["$y-$mo-$cur"] ?: 0
+                            val ms = Dates.dayStart(y, mo, cur)
+                            val isToday = isThisMonth && cur == todayDay
+                            val isSel = Dates.sameDay(ms, selected)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        when {
+                                            isSel -> p.primary
+                                            isToday -> p.primarySoft
+                                            else -> Color.Transparent
+                                        }
+                                    )
+                                    .then(
+                                        if (isToday && !isSel) Modifier.border(1.dp, p.primary, CircleShape)
+                                        else Modifier
+                                    )
+                                    .clickable { onSelect(ms) },
+                                verticalArrangement = Arrangement.Center,
+                            ) {
+                                Text(
+                                    "$cur", fontSize = 13.sp, fontFamily = Fonts.num,
+                                    color = when {
+                                        isSel -> p.onPrimary
+                                        isToday -> p.primaryDark
+                                        else -> p.text
+                                    },
+                                )
+                                if (cnt > 0) {
+                                    Spacer(Modifier.height(2.dp))
+                                    Box(
+                                        Modifier.size(4.dp).clip(CircleShape)
+                                            .background(if (isSel) p.onPrimary else p.primary)
+                                    )
+                                }
                             }
-                            Text(
-                                d.content.ifBlank { "（无内容）" },
-                                fontSize = 14.sp,
-                                fontFamily = Fonts.cn,
-                                color = p.text,
-                                lineHeight = 22.sp,
-                                maxLines = 5,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(Dates.time(d.createTime), fontSize = 11.sp, fontFamily = Fonts.cn, color = p.sub)
+                            day++
                         }
+                        dow++
                     }
                 }
             }
