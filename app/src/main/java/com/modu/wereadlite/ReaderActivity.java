@@ -2025,21 +2025,42 @@ public class ReaderActivity extends Activity implements PageView.Callback,
     private void openBook() {
         showOverlay("加载目录…");
         if (LocalBooks.isLocal(bookId)) {
-            try {
-                chapters.clear();
-                chapters.addAll(LocalBooks.catalog(this, bookId));
-            } catch (Exception e) {
-                fail(e);
-                return;
-            }
-            Map<String, Object> meta = LocalBooks.meta(this, bookId);
-            author = meta == null ? "本地导入"
-                    : String.valueOf(meta.get("author"));
-            if (author == null || author.length() == 0 || "null".equals(author)) author = "本地导入";
-            if (tocAuthor != null) tocAuthor.setText(author);
-            int index = store.lastIndex(bookId);
-            if (index < 0 || index >= chapters.size()) index = 0;
-            loadChapter(index, false, store.lastOffset(bookId));
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        final List<Map<String, Object>> list = LocalBooks.catalog(
+                                ReaderActivity.this, bookId);
+                        final Map<String, Object> meta = LocalBooks.meta(
+                                ReaderActivity.this, bookId);
+                        ui.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                chapters.clear();
+                                chapters.addAll(list);
+                                author = meta == null ? "本地导入"
+                                        : String.valueOf(meta.get("author"));
+                                if (author == null || author.length() == 0
+                                        || "null".equals(author)) author = "本地导入";
+                                if (tocAuthor != null) tocAuthor.setText(author);
+                                int index = store.lastIndex(bookId);
+                                if (index < 0 || index >= chapters.size()) index = 0;
+                                // 若上次停在空白/目录占位页，直接续到下一段有正文的章节
+                                if (!readable(index)) index = nextReadable(index, 1);
+                                if (index < 0) index = 0;
+                                loadChapter(index, false, store.lastOffset(bookId));
+                            }
+                        });
+                    } catch (final Exception e) {
+                        ui.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                fail(e);
+                            }
+                        });
+                    }
+                }
+            }).start();
             return;
         }
         if (demo) {
@@ -2126,6 +2147,20 @@ public class ReaderActivity extends Activity implements PageView.Callback,
                                 ReaderActivity.this, bookId, String.valueOf(chapter.get("uid")));
                         // 老版本导入的 EPUB 正文开头可能残留重复的章节标题，去掉后再排版。
                         final String body = Protocol.dropRepeatTitle(raw, chapterTitle);
+                        // 空白页/目录占位页不留给用户手动翻：自动顺延到下一个有字的章节
+                        if (body.trim().length() < 8) {
+                            final int next = nextReadable(index + 1, 1);
+                            if (next >= 0 && autoSkips < 16) {
+                                autoSkips++;
+                                ui.post(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        loadChapter(next, false, 0, true);
+                                    }
+                                });
+                                return;
+                            }
+                        }
                         ui.post(new Runnable() {
                             @Override
                             public void run() {

@@ -155,21 +155,61 @@ public final class LocalBooks {
 
     // ---------------- 阅读器接口 ----------------
 
-    /** 与 api.catalog 同结构，供目录抽屉直接使用；数据来自阅记本地书架。 */
+    /** 与 api.catalog 同结构，供目录抽屉直接使用；数据来自阅记本地书架。
+     *  有真实 EPUB 目录时按目录顺序/层级展示，否则退回 spine 章节列表。 */
     public static List<Map<String, Object>> catalog(Context c, String bookId) throws IOException {
-        com.diary.lite.Book book = new com.diary.lite.BookStore(c).get(bookId);
+        com.diary.lite.BookStore store = new com.diary.lite.BookStore(c);
+        com.diary.lite.Book book = store.get(bookId);
         if (book == null) throw new IOException("本地书已丢失");
+        if (book.getFormat() == com.diary.lite.BookFormat.EPUB
+                && book.getNav().isEmpty() && !book.getChapters().isEmpty()) {
+            book = store.rebuildToc(bookId);
+        }
         List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();
-        for (int i = 0; i < book.getChapters().size(); i++) {
-            Map<String, Object> row = new HashMap<String, Object>();
-            row.put("uid", String.valueOf(i));
-            row.put("title", book.getChapters().get(i).getTitle());
-            row.put("level", Integer.valueOf(1));
-            row.put("wordCount", Integer.valueOf(0));
-            out.add(row);
+        java.util.List<com.diary.lite.BookNavItem> nav = book.getNav();
+        if (nav.isEmpty()) {
+            for (int i = 0; i < book.getChapters().size(); i++) {
+                Map<String, Object> row = new HashMap<String, Object>();
+                row.put("uid", String.valueOf(i));
+                row.put("title", book.getChapters().get(i).getTitle());
+                row.put("level", Integer.valueOf(1));
+                row.put("wordCount", Integer.valueOf(chapterLength(store, bookId, i)));
+                out.add(row);
+            }
+        } else {
+            // 目录里没覆盖到的 spine 章节补在末尾，避免正文不可达
+            boolean[] seen = new boolean[book.getChapters().size()];
+            for (com.diary.lite.BookNavItem item : nav) {
+                int idx = item.getChapterIndex();
+                if (idx < 0 || idx >= seen.length) continue;
+                seen[idx] = true;
+                Map<String, Object> row = new HashMap<String, Object>();
+                row.put("uid", String.valueOf(idx));
+                row.put("title", item.getTitle());
+                row.put("level", Integer.valueOf(Math.max(1, item.getLevel())));
+                row.put("wordCount", Integer.valueOf(chapterLength(store, bookId, idx)));
+                out.add(row);
+            }
+            for (int i = 0; i < seen.length; i++) {
+                if (seen[i]) continue;
+                Map<String, Object> row = new HashMap<String, Object>();
+                row.put("uid", String.valueOf(i));
+                row.put("title", book.getChapters().get(i).getTitle());
+                row.put("level", Integer.valueOf(1));
+                row.put("wordCount", Integer.valueOf(chapterLength(store, bookId, i)));
+                out.add(row);
+            }
         }
         if (out.isEmpty()) throw new IOException("本地书没有内容");
         return out;
+    }
+
+    private static int chapterLength(com.diary.lite.BookStore store, String bookId, int index) {
+        String text = null;
+        try {
+            text = store.readChapter(bookId, index);
+        } catch (Exception ignored) { }
+        return text == null ? 0 : text.length();
     }
 
     public static Map<String, Object> meta(Context c, String bookId) {

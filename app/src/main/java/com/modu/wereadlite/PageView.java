@@ -689,10 +689,11 @@ public class PageView extends View {
 
     private void scrollBy(int dy) {
         scrollY += dy;
-        if (scrollY > maxScroll()) {
-            int over = scrollY - maxScroll();
-            scrollY = maxScroll();
-            if (over > dp(60) && autoSkips < 6) {
+        int max = maxScroll();
+        if (scrollY > max) {
+            int over = scrollY - max;
+            scrollY = max;
+            if (over > dp(24) && autoSkips < 6) {
                 autoSkips++;
                 scrollY = 0;
                 if (callback != null) callback.onNextChapter();
@@ -700,7 +701,7 @@ public class PageView extends View {
         } else if (scrollY < 0) {
             int over = -scrollY;
             scrollY = 0;
-            if (over > dp(60) && autoSkips < 6) {
+            if (over > dp(24) && autoSkips < 6) {
                 autoSkips++;
                 if (callback != null) callback.onPrevChapter();
             }
@@ -1010,7 +1011,10 @@ public class PageView extends View {
                     velocity.computeCurrentVelocity(1000);
                     int vy = (int) -velocity.getYVelocity();
                     int max = maxScroll();
-                    scroller.fling(0, scrollY, 0, vy, 0, 0, 0, max);
+                    // 允许惯性越过章尾一段，computeScroll 检测到越界后自动切下一章
+                    scroller.fling(0, scrollY, 0, vy, 0, 0,
+                            -Math.max(dp(240), Math.abs(vy) / 3),
+                            max + Math.max(dp(240), Math.abs(vy) / 3));
                     recycleVelocity();
                     postInvalidate();
                     return true;
@@ -1065,8 +1069,26 @@ public class PageView extends View {
     @Override
     public void computeScroll() {
         if (scroller.computeScrollOffset()) {
-            int target = Math.max(0, Math.min(scroller.getCurrY(), maxScroll()));
-            scrollY = target;
+            int max = maxScroll();
+            int curr = scroller.getCurrY();
+            // 惯性滑动冲过章尾（或章首）时接着读下一章，别把内容截在“最后一章”
+            if (max > 0 && curr - max > dp(24)) {
+                scroller.forceFinished(true);
+                scrollY = max;
+                notifyPage();
+                invalidate();
+                if (autoSkips < 6 && callback != null) callback.onNextChapter();
+                return;
+            }
+            if (curr < -dp(24)) {
+                scroller.forceFinished(true);
+                scrollY = 0;
+                notifyPage();
+                invalidate();
+                if (autoSkips < 6 && callback != null) callback.onPrevChapter();
+                return;
+            }
+            scrollY = Math.max(0, Math.min(curr, max));
             notifyPage();
             invalidate();
             postInvalidate();

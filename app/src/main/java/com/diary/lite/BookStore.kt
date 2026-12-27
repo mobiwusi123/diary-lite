@@ -91,6 +91,7 @@ class BookStore(private val context: Context) {
                 format = format,
                 originalFileName = originalName,
                 chapters = storedChapters,
+                nav = imported.nav,
             )
             saveAll(loadAll() + book)
             book
@@ -98,6 +99,25 @@ class BookStore(private val context: Context) {
             createdFiles.forEach { it.delete() }
             throw error
         }
+    }
+
+    /** 对已导入但目录缺失/为占位标题的旧书，用保存的原始文件重建目录与章节标题。 */
+    @Synchronized
+    fun rebuildToc(bookId: String): Book {
+        val book = get(bookId) ?: throw IllegalArgumentException("书籍不存在")
+        val original = File(bookFilesDir, book.originalFileName)
+        if (book.format != BookFormat.EPUB || !original.isFile) return book
+        val imported = readEpub(original, book.title)
+        if (imported.chapters.size != book.chapters.size) return book
+        val rebuilt = book.copy(
+            chapters = book.chapters.mapIndexed { index, old ->
+                old.copy(title = imported.chapters[index].title)
+            },
+            nav = imported.nav,
+        )
+        val books = loadAll().map { if (it.id == bookId) rebuilt else it }
+        saveAll(books)
+        return rebuilt
     }
 
     fun readChapter(bookId: String, chapterIndex: Int): String? {
@@ -320,14 +340,21 @@ class BookStore(private val context: Context) {
     }
 
     private data class ImportedChapter(val title: String, val text: String)
-    private data class ImportedBook(val title: String, val author: String, val chapters: List<ImportedChapter>)
+    private data class ImportedBook(
+        val title: String,
+        val author: String,
+        val chapters: List<ImportedChapter>,
+        val nav: List<BookNavItem> = emptyList(),
+    )
     private data class EpubPackage(
         val title: String,
         val author: String,
         val manifest: Map<String, ManifestItem>,
         val spine: List<String>,
+        val nav: List<NavEntry>,
     )
     private data class ManifestItem(val href: String, val mediaType: String, val title: String)
+    private data class NavEntry(val path: String, val title: String, val level: Int)
 
     private fun readTxt(file: File, displayName: String): ImportedBook {
         val bytes = file.readBytes()
@@ -373,9 +400,8 @@ class BookStore(private val context: Context) {
         val container = zip.getEntry("META-INF/container.xml")
             ?: throw IllegalArgumentException("EPUB 缺少 container.xml")
         val opfPath = zip.getInputStream(container).use(::readPackagePath)
-        val packageEntry = zip.getEntry(opfPath)
-            ?: throw IllegalArgumentException("EPUB 找不到书籍目录")
-        val epubPackage = zip.getInputStream(packageEntry).use(::readEpubPackage)
+        if (zip.getEntry(opfPath) == null) throw IllegalArgumentException("EPUB 找不到书籍目录")
+        val epubPackage = readEpubPackage(zip, opfPath)
         val opfDirectory = opfPath.substringBeforeLast('/', "")
 
         val readingOrder = epubPackage.spine.mapNotNull { id ->
@@ -388,22 +414,58 @@ class BookStore(private val context: Context) {
                 item.mediaType.contains("html", ignoreCase = true) || item.href.endsWith(".xhtml", true)
             }
         }
+        val pathToIndex = chapterItems.mapIndexed { index, item ->
+            resolveZipPath(opfDirectory, item.href) to index
+        }.toMap()
 
-        val chapters = chapterItems.mapNotNull { item ->
-            val path = resolveZipPath(opfDirectory, item.href)
-            val entry = zip.getEntry(path) ?: return@mapNotNull null
-            val text = runCatching { zip.getInputStream(entry).use(::extractXhtmlText) }.getOrDefault("")
-            text.takeIf { normalizeText(it).isNotBlank() }?.let { body ->
-                ImportedChapter(item.title.ifBlank { path.substringAfterLast('/').substringBeforeLast('.') }, body)
+        // 目录标题优先取 toc.ncx / nav.xhtml，章节正文里的首个标题作兜底
+        val navTitleByIndex = mutableMapOf<Int, String>()
+        epubPackage.nav.forEach { entry ->
+            val idx = pathToIndex[resolveZipPath(opfDirectory, entry.path)] ?: return@forEach
+            if (!navTitleByIndex.containsKey(idx) || entry.level <= 2) {
+                navTitleByIndex[idx] = entry.title
             }
         }
+        val titleAttrByIndex = chapterItems.mapIndexed { index, item -> index to item.title }.toMap()
+
+        val chapters = chapterItems.mapIndexedNotNull { index, item ->
+            val path = resolveZipPath(opfDirectory, item.href)
+            val entry = zip.getEntry(path) ?: return@mapIndexedNotNull null
+            val text = runCatching { zip.getInputStream(entry).use(::extractXhtmlText) }.getOrDefault("")
+            val body = normalizeText(text)
+            if (body.isBlank()) return@mapIndexedNotNull null
+            val title = navTitleByIndex[index]
+                ?: titleAttrByIndex[index]?.takeIf { it.isNotBlank() }
+                ?: firstHeading(body)
+                ?: path.substringAfterLast('/').substringBeforeLast('.')
+            ImportedChapter(title, body)
+        }
         if (chapters.isEmpty()) throw IllegalArgumentException("EPUB 中没有可读取的章节")
+        // 原 spine 下标在新 chapters 中可能前移，重映射目录 pointing
+        val keptIndices = chapterItems.mapIndexedNotNull { index, item ->
+            val path = resolveZipPath(opfDirectory, item.href)
+            if (zip.getEntry(path) != null && normalizeText(
+                    runCatching { zip.getInputStream(zip.getEntry(path)).use(::extractXhtmlText) }.getOrDefault("")
+                ).isNotBlank()) index to path else null
+        }.toMap()
+        val newIndexByOld = keptIndices.keys.sorted().mapIndexed { newIdx, oldIdx -> oldIdx to newIdx }.toMap()
+        val nav = epubPackage.nav.mapNotNull { entry ->
+            val oldIdx = pathToIndex[resolveZipPath(opfDirectory, entry.path)] ?: return@mapNotNull null
+            val newIdx = newIndexByOld[oldIdx] ?: return@mapNotNull null
+            BookNavItem(entry.title, newIdx, entry.level)
+        }
         ImportedBook(
             title = epubPackage.title.ifBlank { displayName.substringBeforeLast('.', displayName) },
             author = epubPackage.author,
             chapters = chapters,
+            nav = nav,
         )
     }
+
+    private fun firstHeading(text: String): String? = text.lineSequence()
+        .map { it.trim() }
+        .firstOrNull { it.isNotEmpty() && it.length <= 40 }
+
 
     private fun readPackagePath(input: java.io.InputStream): String {
         val parser = Xml.newPullParser()
@@ -418,10 +480,11 @@ class BookStore(private val context: Context) {
         throw IllegalArgumentException("EPUB 目录没有指定 OPF 文件")
     }
 
-    private fun readEpubPackage(input: java.io.InputStream): EpubPackage {
+    private fun readEpubPackage(zip: ZipFile, opfPath: String): EpubPackage {
         val parser = Xml.newPullParser()
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
-        parser.setInput(input, null)
+        parser.setInput(zip.getInputStream(zip.getEntry(opfPath)), null)
+        val opfDirectory = opfPath.substringBeforeLast('/', "")
         var insideMetadata = false
         var captureTag: String? = null
         val captureText = StringBuilder()
@@ -429,6 +492,7 @@ class BookStore(private val context: Context) {
         var author = ""
         val manifest = linkedMapOf<String, ManifestItem>()
         val spine = mutableListOf<String>()
+        val nav = mutableListOf<NavEntry>()
 
         while (true) {
             when (parser.next()) {
@@ -466,8 +530,93 @@ class BookStore(private val context: Context) {
                 XmlPullParser.END_DOCUMENT -> break
             }
         }
-        return EpubPackage(title, author, manifest, spine)
+        nav.addAll(readNcxNav(zip, opfDirectory))
+        if (nav.isEmpty()) nav.addAll(readNavXhtml(zip, opfDirectory))
+        return EpubPackage(title, author, manifest, spine, nav)
     }
+
+    /** 读取 EPUB2 toc.ncx 的层级目录；ncx 路径来自 spine 的 toc 属性或 OPF manifest。 */
+    private fun readNcxNav(zip: ZipFile, opfDirectory: String): List<NavEntry> {
+        val opf = zip.getEntry(if (opfDirectory.isEmpty()) "content.opf" else "$opfDirectory/content.opf")
+            ?.let { entry ->
+                runCatching { zip.getInputStream(entry).use { it.bufferedReader().readText() } }.getOrNull()
+            } ?: return emptyList()
+        val ncxHref = Regex("""<item\b[^>]*media-type=["']application/x-dtbncx\+xml["'][^>]*>""", RegexOption.IGNORE_CASE)
+            .findAll(opf).mapNotNull { Regex("""href=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(it.value)?.groupValues?.get(1) }
+            .firstOrNull() ?: return emptyList()
+        val ncxEntry = zip.getEntry(resolveZipPath(opfDirectory, ncxHref)) ?: return emptyList()
+        val ncx = runCatching { zip.getInputStream(ncxEntry).use { it.bufferedReader().readText() } }.getOrNull() ?: return emptyList()
+        val out = mutableListOf<NavEntry>()
+        var depth = 0
+        val tag = Regex("""<navPoint\b[^>]*>|</navPoint>""", RegexOption.IGNORE_CASE)
+        val srcRe = Regex("""<content\b[^>]*src=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+        val textRe = Regex("""<text>([\s\S]*?)</text>""", RegexOption.IGNORE_CASE)
+        for (m in tag.findAll(ncx)) {
+            if (m.value.startsWith("</")) {
+                if (depth > 0) depth--
+                continue
+            }
+            depth++
+            val block = ncx.substring(m.range.last + 1, minOf(ncx.length, m.range.last + 1200))
+            val src = srcRe.find(block)?.groupValues?.get(1) ?: continue
+            val label = textRe.find(block)?.groupValues?.get(1)?.let { unescapeXml(it).trim() } ?: continue
+            if (label.isNotEmpty()) out.add(NavEntry(src.substringBefore('#'), label, depth))
+        }
+        return out
+    }
+
+    /** 读取 EPUB3 nav.xhtml 的层级目录（properties="nav"）。 */
+    private fun readNavXhtml(zip: ZipFile, opfDirectory: String): List<NavEntry> {
+        val opf = zip.getEntry(if (opfDirectory.isEmpty()) "content.opf" else "$opfDirectory/content.opf")
+            ?.let { entry ->
+                runCatching { zip.getInputStream(entry).use { it.bufferedReader().readText() } }.getOrNull()
+            } ?: return emptyList()
+        val navHref = Regex("""<item\b[^>]*properties=["'][^"']*\bnav\b[^"']*["'][^>]*>""", RegexOption.IGNORE_CASE)
+            .findAll(opf).mapNotNull { Regex("""href=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(it.value)?.groupValues?.get(1) }
+            .firstOrNull() ?: return emptyList()
+        val navEntry = zip.getEntry(resolveZipPath(opfDirectory, navHref)) ?: return emptyList()
+        val parser = Xml.newPullParser().apply {
+            setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
+            setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
+            setInput(zip.getInputStream(navEntry), null)
+        }
+        val out = mutableListOf<NavEntry>()
+        val pathStack = mutableListOf<String>()
+        var currentHref: String? = null
+        val label = StringBuilder()
+        var navDepth = 0
+        while (true) {
+            when (parser.next()) {
+                XmlPullParser.START_TAG -> when (localName(parser.name)) {
+                    "nav" -> navDepth++
+                    "ol" -> if (navDepth > 0) pathStack.add("ol")
+                    "li" -> if (navDepth > 0) currentHref = null
+                    "a" -> if (navDepth > 0) currentHref = attribute(parser, "href")
+                }
+                XmlPullParser.TEXT, XmlPullParser.CDSECT -> if (navDepth > 0 && currentHref != null) label.append(parser.text)
+                XmlPullParser.END_TAG -> when (localName(parser.name)) {
+                    "a" -> {
+                        if (navDepth > 0 && currentHref != null) {
+                            val title = label.toString().trim()
+                            if (title.isNotEmpty()) out.add(NavEntry(currentHref.substringBefore('#'), title, pathStack.size.coerceAtLeast(1)))
+                        }
+                        label.setLength(0)
+                        currentHref = null
+                    }
+                    "ol" -> if (pathStack.isNotEmpty()) pathStack.removeAt(pathStack.lastIndex)
+                    "nav" -> if (navDepth > 0) navDepth--
+                }
+                XmlPullParser.END_DOCUMENT -> break
+            }
+        }
+        return out
+    }
+
+    private fun unescapeXml(s: String): String = s
+        .replace("&lt;", "<").replace("&gt;", ">")
+        .replace("&quot;", "\"").replace("&apos;", "'")
+        .replace("&amp;", "&")
+
 
     private fun extractXhtmlText(input: java.io.InputStream): String {
         val parser = Xml.newPullParser()

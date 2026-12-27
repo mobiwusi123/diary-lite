@@ -13,6 +13,13 @@ data class BookChapter(
     val fileName: String,
 )
 
+/** EPUB 目录条目：指向某一 spine 章节，level 从 1 起用于缩进。 */
+data class BookNavItem(
+    val title: String,
+    val chapterIndex: Int,
+    val level: Int = 1,
+)
+
 /** 本地书架条目。正文按章节单独保存，避免每次打开都解析整个 EPUB。 */
 data class Book(
     val id: String = UUID.randomUUID().toString(),
@@ -21,6 +28,8 @@ data class Book(
     val format: BookFormat,
     val originalFileName: String,
     val chapters: List<BookChapter>,
+    /** 真实目录（来自 EPUB toc.ncx / nav.xhtml）；为空时阅读器退回章节列表。 */
+    val nav: List<BookNavItem> = emptyList(),
     val importedAt: Long = System.currentTimeMillis(),
     val lastReadChapter: Int = 0,
     val lastReadOffset: Int = 0,
@@ -47,6 +56,15 @@ data class Book(
                 })
             }
         })
+        put("nav", JSONArray().apply {
+            nav.forEach { item ->
+                put(JSONObject().apply {
+                    put("title", item.title)
+                    put("chapterIndex", item.chapterIndex)
+                    put("level", item.level)
+                })
+            }
+        })
     }
 
     companion object {
@@ -60,6 +78,14 @@ data class Book(
                     fileName = fileName,
                 )
             }
+            val navJson = json.optJSONArray("nav") ?: JSONArray()
+            val nav = (0 until navJson.length()).mapNotNull { i ->
+                val item = navJson.optJSONObject(i) ?: return@mapNotNull null
+                val title = item.optString("title")
+                val idx = item.optInt("chapterIndex", -1)
+                if (title.isBlank() || idx !in chapters.indices) null
+                else BookNavItem(title, idx, item.optInt("level", 1).coerceAtLeast(1))
+            }
             return Book(
                 id = json.optString("id").ifBlank { UUID.randomUUID().toString() },
                 title = json.optString("title", "未命名书籍"),
@@ -68,6 +94,7 @@ data class Book(
                     .getOrDefault(BookFormat.TXT),
                 originalFileName = json.optString("originalFileName"),
                 chapters = chapters,
+                nav = nav,
                 importedAt = json.optLong("importedAt", System.currentTimeMillis()),
                 lastReadChapter = json.optInt("lastReadChapter", 0).coerceAtLeast(0),
                 lastReadOffset = json.optInt("lastReadOffset", 0).coerceAtLeast(0),
