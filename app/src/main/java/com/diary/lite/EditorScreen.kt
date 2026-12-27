@@ -365,7 +365,7 @@ private fun ToolButton(
     }
 }
 
-/** 背景图：选择 / 更换 / 清除 / 透明度 */
+/** 背景图：内置纸张 / 选择相册 / 清除 / 透明度 */
 @Composable
 fun BgDialog(ctx: Context, onDismiss: () -> Unit) {
     val p = palette()
@@ -387,7 +387,7 @@ fun BgDialog(ctx: Context, onDismiss: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     when {
-                        name == null -> "整页铺一张图，文字区做成半透明卡片。"
+                        name == null -> "整页铺一张纸，文字区做成半透明卡片。"
                         Bg.editEnabled(ctx) && Bg.detailEnabled(ctx) -> "编辑页和详情页都铺底。"
                         Bg.editEnabled(ctx) -> "只在编辑页铺底。"
                         Bg.detailEnabled(ctx) -> "只在详情页铺底。"
@@ -395,6 +395,48 @@ fun BgDialog(ctx: Context, onDismiss: () -> Unit) {
                     },
                     fontFamily = Fonts.cn, fontSize = 12.sp, color = p.sub, lineHeight = 18.sp,
                 )
+                Text("内置纸张", fontFamily = Fonts.cn, fontSize = 12.sp, color = p.textDark, fontWeight = FontWeight.SemiBold)
+                val thumbs = remember { Bg.BUILTINS.associate { it.key to Bg.builtInBitmap(ctx, it.key)?.asImageBitmap() } }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Bg.BUILTINS.forEach { b ->
+                        val active = name == "${b.key}.jpg"
+                        val bmp = thumbs[b.key]
+                        Column(
+                            Modifier.weight(1f).clickable {
+                                val n = Bg.useBuiltIn(ctx, b.key, alpha)
+                                if (n != null) name = n
+                            },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(76.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(p.primarySoft)
+                                    .then(
+                                        if (active) Modifier.border(2.dp, p.primary, RoundedCornerShape(10.dp))
+                                        else Modifier.border(1.dp, p.border, RoundedCornerShape(10.dp))
+                                    ),
+                            ) {
+                                if (bmp != null) {
+                                    Image(bmp, null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                b.label,
+                                fontFamily = Fonts.cn,
+                                fontSize = 10.sp,
+                                color = if (active) p.primaryDark else p.sub,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                        }
+                    }
+                }
                 Text("卡片不透明度 ${(alpha * 100).toInt()}%", fontFamily = Fonts.cn, fontSize = 12.sp, color = p.text)
                 androidx.compose.material3.Slider(
                     value = alpha,
@@ -420,7 +462,7 @@ fun BgDialog(ctx: Context, onDismiss: () -> Unit) {
                     }
                 }
                 androidx.compose.material3.TextButton(onClick = { picker.launch("image/*") }) {
-                    Text(if (name == null) "选择图片" else "更换", fontFamily = Fonts.cn, fontSize = 13.sp, color = p.textDark)
+                    Text("相册图片", fontFamily = Fonts.cn, fontSize = 13.sp, color = p.textDark)
                 }
             }
         },

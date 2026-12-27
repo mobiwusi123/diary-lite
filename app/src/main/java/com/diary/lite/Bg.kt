@@ -17,6 +17,40 @@ object Bg {
     private const val KEY_ALPHA = "alpha" // 0..100，卡片不透明度
     private const val KEY_EDIT = "edit_on"
     private const val KEY_DETAIL = "detail_on"
+    private const val ASSET_DIR = "backgrounds"
+
+    /** 内置纸张素材：key 同时作为落到 filesDir/bg/ 的文件名 */
+    data class BuiltIn(val key: String, val label: String)
+
+    val BUILTINS = listOf(
+        BuiltIn("paper_warm", "宣纸"),
+        BuiltIn("paper_celadon", "青瓷"),
+        BuiltIn("paper_night", "夜读"),
+        BuiltIn("paper_lines", "信纸"),
+        BuiltIn("paper_grid", "方格"),
+        BuiltIn("paper_sunset", "落日"),
+    )
+
+    private fun assetPath(key: String) = "$ASSET_DIR/$key.jpg"
+
+    /** 直接读 assets 里的缩略图，降采样避免预览占内存 */
+    fun builtInBitmap(ctx: Context, key: String): Bitmap? = runCatching {
+        ctx.assets.open(assetPath(key)).use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 8 })
+        }
+    }.getOrNull()
+
+    /** 选内置纸张：复制到 filesDir/bg/ 后走和自定义背景完全一致的链路 */
+    fun useBuiltIn(ctx: Context, key: String, alpha: Float): String? {
+        if (BUILTINS.none { it.key == key }) return null
+        val dir = File(ctx.filesDir, "bg").apply { mkdirs() }
+        val out = File(dir, "$key.jpg")
+        runCatching {
+            ctx.assets.open(assetPath(key)).use { input -> out.outputStream().use { input.copyTo(it) } }
+        }.onFailure { return null }
+        set(ctx, out.name, alpha)
+        return out.name
+    }
 
     fun file(ctx: Context, name: String?): File? =
         if (name.isNullOrBlank()) null else File(ctx.filesDir, "bg/$name").takeIf { it.exists() }

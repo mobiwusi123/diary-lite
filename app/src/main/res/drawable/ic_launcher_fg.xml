@@ -2,8 +2,23 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M32,28h44a4,4 0 0 1 4,4v44a4,4 0 0 1 -4,4H32a4,4 0 0 1 -4,-4V32a4,4 0 0 1 4,-4z"/>
-    <path android:fillColor="#5A5E74"
-        android:pathData="M38,40h32v3H38z M38,50h32v3H38z M38,60h22v3H38z"/>
+    <!-- 书页投影 -->
+    <path android:fillColor="#2A2D3C" android:fillAlpha="0.35"
+        android:pathData="M27,78 L54,84 L81,78 L81,81 L54,87 L27,81 Z"/>
+    <!-- 左页 -->
+    <path android:fillColor="#FCF8EF"
+        android:pathData="M27,32 L52,36 L52,79 L27,75 Z"/>
+    <!-- 右页 -->
+    <path android:fillColor="#F1EBDF"
+        android:pathData="M56,36 L81,32 L81,75 L56,79 Z"/>
+    <!-- 书脊 -->
+    <path android:fillColor="#D6CEC0"
+        android:pathData="M52,36 L56,36 L56,79 L52,79 Z"/>
+    <!-- 页面文字线 -->
+    <path android:strokeColor="#A09E98" android:strokeWidth="1.5" android:strokeAlpha="0.65"
+        android:pathData="M31,45 L47,46.5 M31,53 L47,54.5 M31,61 L47,62.5 M31,69 L45,70.5
+                          M61,46.5 L77,45 M61,54.5 L77,53 M61,62.5 L77,61 M61,70.5 L75,69"/>
+    <!-- 青瓷书签 -->
+    <path android:fillColor="#48B8C4"
+        android:pathData="M69,28 L78,28 L78,58 L73.5,52 L69,58 Z"/>
 </vector>

@@ -27,7 +27,13 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -228,7 +234,22 @@ fun SectionHeader(
     }
 }
 
-// ── 空状态 ──────────────────────────────────────────────────
+// ── 空状态插画（单色 + alpha 分层，tint 跟随强调色） ──────────
+enum class EmptyArt(val resId: Int) {
+    WRITE(R.drawable.illust_write),
+    BOOK(R.drawable.illust_book),
+    NOTES(R.drawable.illust_notes),
+    CALENDAR(R.drawable.illust_calendar),
+}
+
+/** 兼容旧调用：按图标选择最贴近的插画 */
+private fun ImageVector.toEmptyArt(): EmptyArt = when (this) {
+    Icons.Default.CalendarMonth -> EmptyArt.CALENDAR
+    Icons.AutoMirrored.Filled.MenuBook, Icons.Default.MenuBook, Icons.Default.Bookmarks -> EmptyArt.BOOK
+    Icons.Default.Notes, Icons.Default.Insights -> EmptyArt.NOTES
+    else -> EmptyArt.WRITE
+}
+
 @Composable
 fun EmptyState(
     icon: ImageVector,
@@ -236,6 +257,7 @@ fun EmptyState(
     subtitle: String,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    art: EmptyArt? = null,
 ) {
     val p = palette()
     Column(
@@ -243,10 +265,15 @@ fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.size(72.dp).clip(CircleShape).background(p.primarySoft),
+            Modifier.size(112.dp).clip(CircleShape).background(p.primarySoft.copy(alpha = 0.55f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, null, tint = p.primary, modifier = Modifier.size(30.dp))
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(art?.resId ?: icon.toEmptyArt().resId),
+                contentDescription = null,
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(p.primary),
+                modifier = Modifier.size(96.dp),
+            )
         }
         Spacer(Modifier.height(16.dp))
         Text(title, fontSize = 16.sp, fontFamily = Fonts.cn, fontWeight = FontWeight.Bold, color = p.textDark)
