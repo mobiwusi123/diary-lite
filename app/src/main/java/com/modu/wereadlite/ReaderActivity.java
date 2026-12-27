@@ -41,7 +41,6 @@ public class ReaderActivity extends Activity implements PageView.Callback,
     private Store store;
     private Api api;
     private PageView pageView;
-    private TextView header;
     private TextView overlay;
     private TextView hint;
 
@@ -195,15 +194,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
         page.setOrientation(LinearLayout.VERTICAL);
         page.setBackgroundColor(Ui.BG);
 
-        header = Ui.text(this, "", 10.5f, Ui.LIGHT);
-        header.setSingleLine(true);
-        header.setEllipsize(TextUtils.TruncateAt.END);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        // 只显示章节名：书名底部工具栏已有，左上角返回箭头已去掉，不再需要左侧留白
-        header.setPadding(dp(16), dp(2), dp(16), dp(2));
-        page.addView(header, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(34)));
-
+        // 正常阅读时不显示顶部章节名栏，正文占满全屏；章节名与进度点开工具栏再看
         pageView = new PageView(this);
         pageView.setNight(night);
         pageView.setScrollMode(scrollMode);
@@ -264,7 +255,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
         FrameLayout.LayoutParams hlp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
-        hlp.bottomMargin = dp(110);
+        hlp.bottomMargin = dp(72);
         root.addView(hint, hlp);
 
         // 左上角返回箭头已去掉：书名/返回在底部工具栏都有，页眉只留章节名。
@@ -1932,8 +1923,8 @@ public class ReaderActivity extends Activity implements PageView.Callback,
      * 以前这里会改正文区域高度（footerInset），每开一次菜单整页重排，看起来就是「跳一下」。
      */
     private void syncChrome() {
-        boolean open = anyPanelOpen();
-        if (pageView != null) pageView.setFooterShown(!open);
+        // 顶部章节名栏与底部页码/进度栏都移除，正文全屏显示；进度在「阅读进度」面板里看
+        if (pageView != null) pageView.setFooterShown(false);
     }
 
     private void showToc(boolean show) {
@@ -2135,7 +2126,6 @@ public class ReaderActivity extends Activity implements PageView.Callback,
         chapterIndex = index;
         final Map<String, Object> chapter = chapters.get(index);
         chapterTitle = String.valueOf(chapter.get("title"));
-        header.setText(chapterTitle);
         showOverlay("加载中…");
         if (LocalBooks.isLocal(bookId)) {
             final int token = ++loadToken;

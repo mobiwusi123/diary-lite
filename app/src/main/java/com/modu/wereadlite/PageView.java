@@ -99,7 +99,7 @@ public class PageView extends View {
     private final Scroller scroller;
     private VelocityTracker velocity;
 
-    private boolean footerShown = true;
+    private boolean footerShown = false;
     private Callback callback;
     private Footer footer;
     private boolean pendingStartAtEnd;
@@ -411,7 +411,7 @@ public class PageView extends View {
     public boolean next() {
         if (scrollMode) {
             scroller.forceFinished(true);
-            scrollBy(getHeight() - margin - footerHeight - dp(8));
+            scrollBy(getHeight() - margin - footerInset() - dp(8));
             return true;
         }
         if (index < starts.length - 1) {
@@ -429,7 +429,7 @@ public class PageView extends View {
     public boolean prev() {
         if (scrollMode) {
             scroller.forceFinished(true);
-            scrollBy(-(getHeight() - margin - footerHeight - dp(8)));
+            scrollBy(-(getHeight() - margin - footerInset() - dp(8)));
             return true;
         }
         if (index > 0) {
@@ -487,8 +487,12 @@ public class PageView extends View {
         return getWidth() - margin * 2;
     }
 
+    private int footerInset() {
+        return footerShown ? footerHeight : 0;
+    }
+
     private int contentHeight() {
-        return getHeight() - margin - footerHeight;
+        return getHeight() - margin - footerInset();
     }
 
     /** 段落首行缩进只加 LeadingMarginSpan，不改正文字符，偏移与原文完全一致。 */
@@ -813,7 +817,7 @@ public class PageView extends View {
             l = fullLayout();
             if (l == null) return;
             canvas.save();
-            canvas.clipRect(margin, margin, getWidth() - margin, getHeight() - footerHeight);
+            canvas.clipRect(margin, margin, getWidth() - margin, getHeight() - footerInset());
             canvas.translate(baseX, baseY - scrollY);
             l.draw(canvas);
             if (hasSelection()) drawSelection(canvas, l, 0);
@@ -1063,7 +1067,7 @@ public class PageView extends View {
     private void autoScrollWhileSelecting(float y) {
         int edge = dp(60);
         if (y < margin + edge) scrollBy(-dp(18));
-        else if (y > getHeight() - footerHeight - edge) scrollBy(dp(18));
+        else if (y > getHeight() - footerInset() - edge) scrollBy(dp(18));
     }
 
     @Override
