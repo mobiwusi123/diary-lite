@@ -124,6 +124,7 @@ fun AppRoot(
             savePinned(ctx, emptySet())
         }
         state.refresh()
+        runCatching { BookStore(ctx).ensureMetadata() }
         if (state.hasAccount) state.sync(silent = true)
     }
     // 后台每 60 秒静默同步一次

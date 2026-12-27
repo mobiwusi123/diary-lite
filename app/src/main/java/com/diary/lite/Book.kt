@@ -30,6 +30,8 @@ data class Book(
     val chapters: List<BookChapter>,
     /** 真实目录（来自 EPUB toc.ncx / nav.xhtml）；为空时阅读器退回章节列表。 */
     val nav: List<BookNavItem> = emptyList(),
+    /** 封面图文件名（存于 filesDir/books/），空表示用首字渐变占位。 */
+    val coverFileName: String = "",
     val importedAt: Long = System.currentTimeMillis(),
     val lastReadChapter: Int = 0,
     val lastReadOffset: Int = 0,
@@ -56,6 +58,7 @@ data class Book(
                 })
             }
         })
+        put("coverFileName", coverFileName)
         put("nav", JSONArray().apply {
             nav.forEach { item ->
                 put(JSONObject().apply {
@@ -95,6 +98,7 @@ data class Book(
                 originalFileName = json.optString("originalFileName"),
                 chapters = chapters,
                 nav = nav,
+                coverFileName = json.optString("coverFileName"),
                 importedAt = json.optLong("importedAt", System.currentTimeMillis()),
                 lastReadChapter = json.optInt("lastReadChapter", 0).coerceAtLeast(0),
                 lastReadOffset = json.optInt("lastReadOffset", 0).coerceAtLeast(0),

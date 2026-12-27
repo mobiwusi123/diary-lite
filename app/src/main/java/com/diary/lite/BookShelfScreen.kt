@@ -1,6 +1,8 @@
 package com.diary.lite
 
+import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -44,8 +46,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -162,7 +166,16 @@ fun BookShelfScreen(
 @Composable
 private fun BookTile(book: Book, onClick: () -> Unit, onDelete: () -> Unit) {
     val p = palette()
+    val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
+    val coverBitmap = remember(book.id, book.coverFileName) {
+        runCatching {
+            BookStore(context).coverFile(book.id)?.let { file ->
+                BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = 2 })
+                    ?.asImageBitmap()
+            }
+        }.getOrNull()
+    }
     val progress = if (book.chapterCount > 0) {
         ((book.lastReadChapter + 1).toFloat() / book.chapterCount).coerceIn(0f, 1f)
     } else 0f
@@ -171,7 +184,7 @@ private fun BookTile(book: Book, onClick: () -> Unit, onDelete: () -> Unit) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(Dim.radius))
             .clickable { onClick() },
     ) {
-        // 封面：按书名首字生成的渐变色块
+        // 封面：优先显示 EPUB 内嵌封面图，缺失时退回首字渐变色块
         Box(
             Modifier
                 .fillMaxWidth()
@@ -179,24 +192,39 @@ private fun BookTile(book: Book, onClick: () -> Unit, onDelete: () -> Unit) {
                 .clip(RoundedCornerShape(Dim.radius))
                 .background(Brush.linearGradient(listOf(p.primary, p.primaryDark))),
         ) {
-            Text(
-                book.title.take(1).ifBlank { "书" },
-                fontSize = 44.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = Fonts.cn,
-                color = p.onPrimary.copy(alpha = 0.92f),
-                modifier = Modifier.align(Alignment.Center),
-            )
-            Text(
-                book.format.name,
-                fontSize = 10.sp,
-                fontFamily = Fonts.num,
-                color = p.onPrimary.copy(alpha = 0.7f),
-                modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
-            )
+            if (coverBitmap != null) {
+                Image(
+                    bitmap = coverBitmap,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            } else {
+                Text(
+                    book.title.take(1).ifBlank { "书" },
+                    fontSize = 44.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = Fonts.cn,
+                    color = p.onPrimary.copy(alpha = 0.92f),
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+            if (coverBitmap == null) {
+                Text(
+                    book.format.name,
+                    fontSize = 10.sp,
+                    fontFamily = Fonts.num,
+                    color = p.onPrimary.copy(alpha = 0.7f),
+                    modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
+                )
+            }
             Box(Modifier.align(Alignment.TopEnd)) {
                 IconButton(onClick = { menu = true }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Default.MoreHoriz, "更多", tint = p.onPrimary, modifier = Modifier.size(18.dp))
+                    Icon(
+                        Icons.Default.MoreHoriz, "更多",
+                        tint = if (coverBitmap != null) Color.White else p.onPrimary,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(

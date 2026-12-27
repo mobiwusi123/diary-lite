@@ -162,7 +162,8 @@ public final class LocalBooks {
         com.diary.lite.Book book = store.get(bookId);
         if (book == null) throw new IOException("本地书已丢失");
         if (book.getFormat() == com.diary.lite.BookFormat.EPUB
-                && book.getNav().isEmpty() && !book.getChapters().isEmpty()) {
+                && (book.getNav().isEmpty() || book.getCoverFileName().isEmpty())
+                && !book.getChapters().isEmpty()) {
             book = store.rebuildToc(bookId);
         }
         List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();

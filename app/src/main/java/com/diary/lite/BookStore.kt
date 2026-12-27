@@ -84,6 +84,12 @@ class BookStore(private val context: Context) {
                 createdFiles.add(chapterFile)
                 BookChapter(chapter.title.ifBlank { "第 ${index + 1} 章" }, chapterFileName)
             }
+            val coverFileName = imported.coverBytes?.let { bytes ->
+                val name = "$id-cover.${imported.coverExt}"
+                File(bookFilesDir, name).writeBytes(bytes)
+                createdFiles.add(File(bookFilesDir, name))
+                name
+            } ?: ""
             val book = Book(
                 id = id,
                 title = imported.title.ifBlank { displayName.substringBeforeLast('.', displayName) },
@@ -92,6 +98,7 @@ class BookStore(private val context: Context) {
                 originalFileName = originalName,
                 chapters = storedChapters,
                 nav = imported.nav,
+                coverFileName = coverFileName,
             )
             saveAll(loadAll() + book)
             book
@@ -101,6 +108,25 @@ class BookStore(private val context: Context) {
         }
     }
 
+    /** 为旧版导入的 EPUB 补齐目录与封面；只处理确实缺的书，可重复调用。 */
+    @Synchronized
+    fun ensureMetadata(): Boolean {
+        val needs = loadAll().filter { book ->
+            book.format == BookFormat.EPUB &&
+                book.chapters.isNotEmpty() &&
+                (book.nav.isEmpty() || book.coverFileName.isEmpty()) &&
+                File(bookFilesDir, book.originalFileName).isFile
+        }
+        var changed = false
+        for (book in needs) {
+            val rebuilt = runCatching { rebuildToc(book.id) }.getOrNull()
+            if (rebuilt != null && (rebuilt.nav != book.nav || rebuilt.coverFileName != book.coverFileName)) {
+                changed = true
+            }
+        }
+        return changed
+    }
+
     /** 对已导入但目录缺失/为占位标题的旧书，用保存的原始文件重建目录与章节标题。 */
     @Synchronized
     fun rebuildToc(bookId: String): Book {
@@ -108,12 +134,23 @@ class BookStore(private val context: Context) {
         val original = File(bookFilesDir, book.originalFileName)
         if (book.format != BookFormat.EPUB || !original.isFile) return book
         val imported = readEpub(original, book.title)
-        if (imported.chapters.size != book.chapters.size) return book
+        if (imported.chapters.isEmpty()) return book
+        // 老版本跳过空白页导致新旧章节数可能不同：正文按统一命名重写，目录与进度仍对齐
+        val rebuiltChapters = imported.chapters.mapIndexed { index, chapter ->
+            val fileName = "$bookId-chapter-$index.txt"
+            File(bookFilesDir, fileName).writeText(chapter.text, Charsets.UTF_8)
+            BookChapter(chapter.title, fileName)
+        }
+        val coverFileName = imported.coverBytes?.let { bytes ->
+            val name = "$bookId-cover.${imported.coverExt}"
+            File(bookFilesDir, name).writeBytes(bytes)
+            name
+        } ?: book.coverFileName
         val rebuilt = book.copy(
-            chapters = book.chapters.mapIndexed { index, old ->
-                old.copy(title = imported.chapters[index].title)
-            },
+            chapters = rebuiltChapters,
             nav = imported.nav,
+            coverFileName = coverFileName,
+            lastReadChapter = book.lastReadChapter.coerceIn(0, rebuiltChapters.lastIndex),
         )
         val books = loadAll().map { if (it.id == bookId) rebuilt else it }
         saveAll(books)
@@ -157,7 +194,8 @@ class BookStore(private val context: Context) {
     fun exportBookArchive(bookId: String, destination: File) {
         val book = get(bookId) ?: throw IllegalArgumentException("书籍不存在")
         require(isSafeBookId(book.id)) { "书籍 ID 无效" }
-        val names = (listOf(book.originalFileName) + book.chapters.map { it.fileName }).distinct()
+        val names = (listOf(book.originalFileName) + book.chapters.map { it.fileName } +
+            listOfNotNull(book.coverFileName.takeIf { it.isNotBlank() })).distinct()
         require(names.all(::isSafeLocalName)) { "书籍文件名无效" }
         destination.parentFile?.mkdirs()
         ZipOutputStream(destination.outputStream().buffered()).use { zip ->
@@ -204,7 +242,8 @@ class BookStore(private val context: Context) {
             require(isSafeBookId(book.id) && isSafeLocalName(book.originalFileName) &&
                 book.chapters.all { isSafeLocalName(it.fileName) }) { "书籍目录包含无效文件名" }
             require(expectedBookId == null || book.id == expectedBookId) { "云端书籍 ID 与目录不匹配" }
-            val requiredNames = (listOf(book.originalFileName) + book.chapters.map { it.fileName }).distinct()
+            val requiredNames = (listOf(book.originalFileName) + book.chapters.map { it.fileName } +
+                listOfNotNull(book.coverFileName.takeIf { it.isNotBlank() })).distinct()
             require(requiredNames.all { it in stagedNames }) { "书籍压缩包缺少正文文件" }
 
             val existing = get(book.id)
@@ -305,7 +344,8 @@ class BookStore(private val context: Context) {
     }
 
     private fun deleteBookFiles(book: Book) {
-        (listOf(book.originalFileName) + book.chapters.map { it.fileName })
+        (listOf(book.originalFileName) + book.chapters.map { it.fileName } +
+            listOfNotNull(book.coverFileName.takeIf { it.isNotBlank() }))
             .filter(::isSafeLocalName)
             .forEach { File(bookFilesDir, it).delete() }
     }
@@ -345,6 +385,8 @@ class BookStore(private val context: Context) {
         val author: String,
         val chapters: List<ImportedChapter>,
         val nav: List<BookNavItem> = emptyList(),
+        val coverBytes: ByteArray? = null,
+        val coverExt: String = "jpg",
     )
     private data class EpubPackage(
         val title: String,
@@ -352,9 +394,18 @@ class BookStore(private val context: Context) {
         val manifest: Map<String, ManifestItem>,
         val spine: List<String>,
         val nav: List<NavEntry>,
+        val coverPath: String? = null,
     )
-    private data class ManifestItem(val href: String, val mediaType: String, val title: String)
+    private data class ManifestItem(val href: String, val mediaType: String, val title: String, val properties: String = "")
     private data class NavEntry(val path: String, val title: String, val level: Int)
+
+    /** 供书架显示封面图；读取失败返回 null */
+    fun coverFile(bookId: String): File? {
+        val book = get(bookId) ?: return null
+        val name = book.coverFileName
+        if (name.isBlank() || !isSafeLocalName(name)) return null
+        return File(bookFilesDir, name).takeIf { it.isFile }
+    }
 
     private fun readTxt(file: File, displayName: String): ImportedBook {
         val bytes = file.readBytes()
@@ -454,11 +505,20 @@ class BookStore(private val context: Context) {
             val newIdx = newIndexByOld[oldIdx] ?: return@mapNotNull null
             BookNavItem(entry.title, newIdx, entry.level)
         }
+        val cover = epubPackage.coverPath?.let { path ->
+            val entry = zip.getEntry(path) ?: return@let null
+            val bytes = runCatching { zip.getInputStream(entry).use { it.readBytes() } }.getOrNull()
+            if (bytes == null || bytes.size < 128) null else bytes
+        }
+        val coverExt = epubPackage.coverPath?.substringAfterLast('.', "jpg")
+            ?.lowercase()?.takeIf { it in setOf("jpg", "jpeg", "png", "gif", "webp") } ?: "jpg"
         ImportedBook(
             title = epubPackage.title.ifBlank { displayName.substringBeforeLast('.', displayName) },
             author = epubPackage.author,
             chapters = chapters,
             nav = nav,
+            coverBytes = cover,
+            coverExt = coverExt,
         )
     }
 
@@ -493,6 +553,7 @@ class BookStore(private val context: Context) {
         val manifest = linkedMapOf<String, ManifestItem>()
         val spine = mutableListOf<String>()
         val nav = mutableListOf<NavEntry>()
+        var coverId: String = ""
 
         while (true) {
             when (parser.next()) {
@@ -502,6 +563,9 @@ class BookStore(private val context: Context) {
                         captureTag = localName(parser.name)
                         captureText.setLength(0)
                     }
+                    "meta" -> if (attribute(parser, "name").equals("cover", true)) {
+                        coverId = attribute(parser, "content")
+                    }
                     "item" -> {
                         val id = attribute(parser, "id")
                         val href = attribute(parser, "href")
@@ -510,6 +574,7 @@ class BookStore(private val context: Context) {
                                 href = href,
                                 mediaType = attribute(parser, "media-type"),
                                 title = attribute(parser, "title"),
+                                properties = attribute(parser, "properties"),
                             )
                         }
                     }
@@ -532,7 +597,47 @@ class BookStore(private val context: Context) {
         }
         nav.addAll(readNcxNav(zip, opfDirectory))
         if (nav.isEmpty()) nav.addAll(readNavXhtml(zip, opfDirectory))
-        return EpubPackage(title, author, manifest, spine, nav)
+        val coverPath = resolveCoverPath(zip, opfDirectory, manifest, coverId, spine)
+        return EpubPackage(title, author, manifest, spine, nav, coverPath)
+    }
+
+    /** 按 EPUB3 properties="cover-image"、EPUB2 meta cover、封面页 img/svg 引用、文件名兜底找封面。 */
+    private fun resolveCoverPath(
+        zip: ZipFile,
+        opfDirectory: String,
+        manifest: Map<String, ManifestItem>,
+        coverId: String,
+        spine: List<String>,
+    ): String? {
+        fun isImage(p: String): Boolean = p.substringAfterLast('.', "").lowercase() in
+            setOf("jpg", "jpeg", "png", "gif", "webp")
+        fun exists(path: String): Boolean = zip.getEntry(path) != null &&
+            (zip.getEntry(path)?.size ?: 0L) > 128L
+
+        manifest.values.firstOrNull { it.properties.contains("cover-image", true) }
+            ?.let { resolveZipPath(opfDirectory, it.href) }?.takeIf(::exists)?.let { return it }
+        manifest[coverId]?.let { resolveZipPath(opfDirectory, it.href) }
+            ?.takeIf(::exists)?.let { return it }
+
+        // 封面页（spine 里第一个 html，或含 cover 的 html）里引用的第一张图
+        val firstHtml = spine.mapNotNull { manifest[it] }
+            .firstOrNull { it.mediaType.contains("html", true) || it.href.endsWith(".xhtml", true) }
+        val coverHtml = listOfNotNull(firstHtml) +
+            manifest.values.filter { it.href.contains("cover", true) && it.mediaType.contains("html", true) }
+        for (item in coverHtml.distinctBy { it.href }) {
+            val path = resolveZipPath(opfDirectory, item.href)
+            val htmlEntry = zip.getEntry(path) ?: continue
+            val html = runCatching {
+                zip.getInputStream(htmlEntry).use { it.bufferedReader().readText() }
+            }.getOrNull() ?: continue
+            val ref = Regex("""(?:src|xlink:href|href)\s*=\s*["']([^"']+\.(?:jpg|jpeg|png|gif|webp))["']""", RegexOption.IGNORE_CASE)
+                .findAll(html).map { it.groupValues[1] }.firstOrNull() ?: continue
+            val resolved = resolveZipPath(path.substringBeforeLast('/', ""), ref)
+            if (exists(resolved)) return resolved
+        }
+        // 文件名兜底
+        return manifest.values.map { resolveZipPath(opfDirectory, it.href) }
+            .firstOrNull { isImage(it) && (it.contains("cover", true) || it.contains("封面")) && exists(it) }
     }
 
     /** 读取 EPUB2 toc.ncx 的层级目录；ncx 路径来自 spine 的 toc 属性或 OPF manifest。 */
