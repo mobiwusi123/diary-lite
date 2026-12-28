@@ -31,7 +31,9 @@ enum class Accent(
     INDIGO("indigo", "靛蓝", Color(0xFF4C6FE0), Color(0xFF7C9BFF), Color(0xFFE6ECFD), Color(0xFF1E2742)),
     GREEN("green", "松绿", Color(0xFF2E9E6B), Color(0xFF55C28D), Color(0xFFE2F5EB), Color(0xFF183328)),
     AMBER("amber", "琥珀", Color(0xFFDD8A2B), Color(0xFFF0A850), Color(0xFFFDF0DF), Color(0xFF3A2A14)),
-    ROSE("rose", "玫瑰", Color(0xFFD9536F), Color(0xFFF08098), Color(0xFFFCE7EC), Color(0xFF3A1D25));
+    ROSE("rose", "玫瑰", Color(0xFFD9536F), Color(0xFFF08098), Color(0xFFFCE7EC), Color(0xFF3A1D25)),
+    BUTTER("butter", "奶黄", Color(0xFFF0A92E), Color(0xFFFFC94D), Color(0xFFFFF3D6), Color(0xFF3D2F14)),
+    FROG("frog", "奶蛙", Color(0xFF4CAF6D), Color(0xFF7ED491), Color(0xFFEAF7E3), Color(0xFF1E3524));
 
     companion object {
         fun of(id: String?): Accent = entries.firstOrNull { it.id == id } ?: TEAL
@@ -118,17 +120,17 @@ private fun buildPalette(accent: Accent, dark: Boolean): Palette = if (dark) {
         primary = primary,
         primaryDark = lerp(primary, Color.Black, 0.28f),
         primarySoft = accent.lightSoft,
-        bg = Color(0xFFF5F6F8),
+        bg = Color(0xFFFBF7F0),
         text = Color(0xFF3A3D48),
         textDark = Color(0xFF1F2229),
         sub = Color(0xFF9AA0AC),
-        divider = Color(0xFFECEEF1),
+        divider = Color(0xFFF1E9DA),
         card = Color(0xFFFFFFFF),
         danger = Color(0xFFD9534F),
         onPrimary = Color.White,
         bar = Color(0xFFFFFFFF),
-        fill = Color(0xFFF0F2F5),
-        border = Color(0xFFE6E8EC),
+        fill = Color(0xFFF4EEE3),
+        border = Color(0xFFECE3D4),
         scrim = Color(0x66000000),
         success = Color(0xFF2E9E6B),
         isDark = false,

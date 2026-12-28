@@ -220,7 +220,7 @@ fun SettingsScreen(
                 SettingRow(title = "强调色", subtitle = accent.label, icon = Icons.Default.Palette) {}
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = Dim.pad, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Accent.entries.forEach { a ->
                         val on = a == accent
@@ -336,7 +336,7 @@ fun SettingsScreen(
             SectionHeader("关于")
             AppCard(padding = PaddingValues(Dim.pad)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Info, null, tint = p.primary, modifier = Modifier.size(18.dp))
+                    MascotArt(Mascot.FROG, size = 36.dp, bob = false)
                     Spacer(Modifier.width(8.dp))
                     Text("阅记 $versionName", fontSize = 14.sp, fontFamily = Fonts.cn,
                         fontWeight = FontWeight.SemiBold, color = p.textDark)

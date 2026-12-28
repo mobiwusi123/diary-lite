@@ -204,8 +204,17 @@ fun AppRoot(
                     onClick = { openEditor(null) },
                     containerColor = p.primary,
                     contentColor = p.onPrimary,
-                    shape = RoundedCornerShape(18.dp),
-                ) { Icon(Icons.Default.Add, "写日记") }
+                    shape = RoundedCornerShape(24.dp),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MascotArt(Mascot.DRAGON, size = 30.dp, bob = false)
+                        Spacer(Modifier.width(6.dp))
+                        Text("写日记", fontFamily = Fonts.cn, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
         },
     ) { pad ->
@@ -444,9 +453,11 @@ private fun HomeBar(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        MascotArt(Mascot.DRAGON, size = 40.dp, bob = false)
+        Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text("阅记", fontSize = 22.sp, fontFamily = Fonts.cn, fontWeight = FontWeight.Bold, color = p.textDark)
-            Text("共 $count 篇", fontSize = 11.sp, fontFamily = Fonts.cn, color = p.sub)
+            Text("共 $count 篇 · 今天也记一点吧", fontSize = 11.sp, fontFamily = Fonts.cn, color = p.sub)
         }
         if (!wide) {
             IconButton(onClick = onSync) {

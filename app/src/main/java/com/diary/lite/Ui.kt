@@ -80,8 +80,8 @@ object Dim {
     val gap = 12.dp
     val gapSm = 8.dp
     val gapXs = 4.dp
-    val radius = 18.dp
-    val radiusSm = 12.dp
+    val radius = 22.dp
+    val radiusSm = 16.dp
     val radiusXs = 8.dp
     val pill = 999.dp
     /** 列表底部留白，给悬浮按钮让位 */
@@ -222,6 +222,8 @@ fun SectionHeader(
         modifier.fillMaxWidth().padding(start = Dim.page, end = Dim.page, top = 20.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(p.primary))
+        Spacer(Modifier.width(7.dp))
         Text(
             text,
             fontSize = 13.sp,
@@ -265,15 +267,11 @@ fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.size(112.dp).clip(CircleShape).background(p.primarySoft.copy(alpha = 0.55f)),
+            Modifier.size(168.dp).clip(CircleShape).background(p.primarySoft.copy(alpha = 0.55f)),
             contentAlignment = Alignment.Center,
         ) {
-            androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(art?.resId ?: icon.toEmptyArt().resId),
-                contentDescription = null,
-                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(p.primary),
-                modifier = Modifier.size(96.dp),
-            )
+            // 小龙 + 小蛙双人组陪你等第一篇日记
+            MascotDuo()
         }
         Spacer(Modifier.height(16.dp))
         Text(title, fontSize = 16.sp, fontFamily = Fonts.cn, fontWeight = FontWeight.Bold, color = p.textDark)
@@ -561,7 +559,7 @@ fun PrimaryButton(
 ) {
     val p = palette()
     Surface(
-        shape = RoundedCornerShape(Dim.radiusSm),
+        shape = RoundedCornerShape(Dim.pill),
         color = if (enabled && !loading) p.primary else p.fill,
         modifier = modifier
             .height(44.dp)
@@ -598,7 +596,7 @@ fun GhostButton(
 ) {
     val p = palette()
     Surface(
-        shape = RoundedCornerShape(Dim.radiusSm),
+        shape = RoundedCornerShape(Dim.pill),
         color = p.fill,
         modifier = modifier
             .height(44.dp)
