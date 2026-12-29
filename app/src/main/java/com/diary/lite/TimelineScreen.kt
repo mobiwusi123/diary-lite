@@ -213,19 +213,26 @@ private fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** 卡片上的标签/置顶小药丸：primarySoft 底 + primaryDark 字。 */
+/** 卡片上的标签/置顶小药丸：按标签名轮换青瓷/粉/绿/奶黄，像效果图彩色小贴纸。 */
 @Composable
 private fun TagChip(text: String, leading: ImageVector? = null) {
     val p = palette()
+    val (bg, fg) = if (leading != null) {
+        Color(0xFFFFF0C9) to Color(0xFF9A6A10)
+    } else when (kotlin.math.abs(text.hashCode()) % 3) {
+        0 -> p.decoTealSoft to p.decoTeal
+        1 -> p.decoPinkSoft to p.decoPink
+        else -> p.decoGreenSoft to p.decoGreen
+    }
     Row(
         Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(p.primarySoft)
+            .background(bg)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {
-            Icon(leading, null, tint = p.primaryDark, modifier = Modifier.size(12.dp))
+            Icon(leading, null, tint = fg, modifier = Modifier.size(12.dp))
             Spacer(Modifier.width(4.dp))
         }
         Text(
@@ -233,7 +240,7 @@ private fun TagChip(text: String, leading: ImageVector? = null) {
             fontSize = 12.sp,
             fontFamily = Fonts.cn,
             fontWeight = FontWeight.SemiBold,
-            color = p.primaryDark,
+            color = fg,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -251,7 +258,9 @@ private fun MonthHeader(label: String, count: Int, pinned: Boolean) {
             .padding(start = Dim.page, end = Dim.page, top = 18.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(9.dp).clip(CircleShape).background(p.primary))
+        Box(Modifier.size(9.dp).clip(CircleShape).background(p.decoTeal))
+        Spacer(Modifier.width(4.dp))
+        Box(Modifier.size(6.dp).clip(CircleShape).background(p.decoPink))
         Spacer(Modifier.width(8.dp))
         Text(label, fontSize = 18.sp, fontFamily = Fonts.cn, fontWeight = FontWeight.Bold, color = p.textDark)
         if (pinned) {
@@ -264,7 +273,7 @@ private fun MonthHeader(label: String, count: Int, pinned: Boolean) {
         Box(
             Modifier
                 .clip(RoundedCornerShape(999.dp))
-                .background(p.primarySoft)
+                .background(p.decoGreenSoft)
                 .padding(horizontal = 10.dp, vertical = 4.dp),
         ) {
             Text(
@@ -272,7 +281,7 @@ private fun MonthHeader(label: String, count: Int, pinned: Boolean) {
                 fontSize = 11.sp,
                 fontFamily = Fonts.cn,
                 fontWeight = FontWeight.Bold,
-                color = p.primaryDark,
+                color = p.decoGreen,
                 maxLines = 1,
             )
         }
@@ -315,7 +324,7 @@ fun DiaryCard(
                 Modifier
                     .width(54.dp)
                     .clip(RoundedCornerShape(27.dp))
-                    .background(if (selected) p.primarySoft else p.fill)
+                    .background(if (selected) p.decoTealSoft else p.fill)
                     .padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -324,7 +333,7 @@ fun DiaryCard(
                     fontSize = 24.sp,
                     fontFamily = Fonts.day,
                     fontWeight = FontWeight.Bold,
-                    color = if (selected) p.primaryDark else p.textDark,
+                    color = if (selected) p.decoTeal else p.textDark,
                     lineHeight = 26.sp,
                     maxLines = 1,
                 )
@@ -334,7 +343,7 @@ fun DiaryCard(
                     fontSize = 10.sp,
                     fontFamily = Fonts.cn,
                     fontWeight = FontWeight.Medium,
-                    color = if (selected) p.primaryDark else p.sub,
+                    color = if (selected) p.decoTeal else p.sub,
                     maxLines = 1,
                 )
                 if (d.isPinned) {
@@ -415,6 +424,15 @@ fun DiaryCard(
                         )
                     }
                     Spacer(Modifier.weight(1f))
+                    // 卡片小装饰：三颗糖果点，效果图同款
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(p.decoTeal.copy(alpha = 0.7f)))
+                        Spacer(Modifier.width(4.dp))
+                        Box(Modifier.size(5.dp).clip(CircleShape).background(p.decoPink.copy(alpha = 0.7f)))
+                        Spacer(Modifier.width(4.dp))
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFFFC94D).copy(alpha = 0.85f)))
+                    }
+                    Spacer(Modifier.width(8.dp))
                     Box {
                         IconButton(
                             onClick = { menu = true },

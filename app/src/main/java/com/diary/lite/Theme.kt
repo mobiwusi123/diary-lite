@@ -90,6 +90,13 @@ data class Palette(
     val scrim: Color,
     /** 成功态 */
     val success: Color,
+    // 小素材装饰色：不随强调色走，效果图同款青瓷/粉/绿，深色下也不闷成深棕
+    val decoTeal: Color,
+    val decoTealSoft: Color,
+    val decoPink: Color,
+    val decoPinkSoft: Color,
+    val decoGreen: Color,
+    val decoGreenSoft: Color,
     val isDark: Boolean,
 )
 
@@ -113,6 +120,9 @@ private fun buildPalette(accent: Accent, dark: Boolean): Palette = if (dark) {
         border = Color(0xFF4B392A),
         scrim = Color(0xA6120B07),
         success = Color(0xFF6FD39A),
+        decoTeal = Color(0xFF55CBD4), decoTealSoft = Color(0xFF17363A),
+        decoPink = Color(0xFFF58AA2), decoPinkSoft = Color(0xFF42232D),
+        decoGreen = Color(0xFF7ED491), decoGreenSoft = Color(0xFF213B28),
         isDark = true,
     )
 } else {
@@ -135,6 +145,9 @@ private fun buildPalette(accent: Accent, dark: Boolean): Palette = if (dark) {
         border = Color(0xFFF1DFC2),
         scrim = Color(0x665A3A22),
         success = Color(0xFF2FA36C),
+        decoTeal = Color(0xFF1FA8B5), decoTealSoft = Color(0xFFDFF3F0),
+        decoPink = Color(0xFFE05274), decoPinkSoft = Color(0xFFFFE3EA),
+        decoGreen = Color(0xFF43B26A), decoGreenSoft = Color(0xFFE7F6DC),
         isDark = false,
     )
 }

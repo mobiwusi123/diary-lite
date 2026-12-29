@@ -139,7 +139,8 @@ fun MascotDuo(modifier: Modifier = Modifier) {
     val p = palette()
     BoxWithConstraints(modifier) {
         val available = if (maxWidth == Dp.Infinity) 364.dp else maxWidth
-        val each = minOf(available / 2, 192.dp)
+        // 双宝居中靠拢（效果图同款相邻站位），不再各占半屏相隔老远
+        val each = minOf(available * 0.44f, 176.dp)
         Box(
             Modifier.fillMaxWidth().height(each + 30.dp),
             contentAlignment = Alignment.BottomCenter,
@@ -148,32 +149,37 @@ fun MascotDuo(modifier: Modifier = Modifier) {
                 val w = size.width
                 val h = size.height
                 // 身后的小装饰（先画，吉祥物压在上面）
-                drawSparkle(Offset(w * 0.08f, h * 0.20f), 13f, Color(0xFFFFC94D).copy(alpha = 0.85f))
-                drawSparkle(Offset(w * 0.92f, h * 0.16f), 16f, p.primary.copy(alpha = 0.55f))
-                drawSparkle(Offset(w * 0.50f, h * 0.07f), 10f, Color(0xFFF58AA2).copy(alpha = 0.8f))
-                drawSparkle(Offset(w * 0.84f, h * 0.48f), 9f, Color(0xFFFFC94D).copy(alpha = 0.7f))
-                drawHeart(Offset(w * 0.17f, h * 0.46f), 22f, Color(0xFFF58AA2).copy(alpha = 0.75f))
-                drawHeart(Offset(w * 0.88f, h * 0.70f), 17f, Color(0xFFF58AA2).copy(alpha = 0.55f))
-                drawCircle(p.primary.copy(alpha = 0.35f), 6f, Offset(w * 0.28f, h * 0.14f))
-                drawCircle(Color(0xFFFFC94D).copy(alpha = 0.65f), 5f, Offset(w * 0.70f, h * 0.24f))
-                drawCircle(Color(0xFF7ED491).copy(alpha = 0.6f), 7f, Offset(w * 0.05f, h * 0.68f))
-                drawCircle(p.primary.copy(alpha = 0.28f), 4.5f, Offset(w * 0.62f, h * 0.10f))
+                drawSparkle(Offset(w * 0.14f, h * 0.18f), 15f, Color(0xFFFFC94D).copy(alpha = 0.9f))
+                drawSparkle(Offset(w * 0.86f, h * 0.14f), 17f, p.decoTeal.copy(alpha = 0.75f))
+                drawSparkle(Offset(w * 0.50f, h * 0.05f), 12f, p.decoPink.copy(alpha = 0.85f))
+                drawSparkle(Offset(w * 0.80f, h * 0.46f), 10f, Color(0xFFFFC94D).copy(alpha = 0.75f))
+                drawSparkle(Offset(w * 0.20f, h * 0.62f), 9f, p.decoGreen.copy(alpha = 0.7f))
+                drawSparkle(Offset(w * 0.66f, h * 0.08f), 8f, p.decoTeal.copy(alpha = 0.6f))
+                drawHeart(Offset(w * 0.24f, h * 0.40f), 24f, p.decoPink.copy(alpha = 0.8f))
+                drawHeart(Offset(w * 0.82f, h * 0.68f), 18f, p.decoPink.copy(alpha = 0.6f))
+                drawHeart(Offset(w * 0.38f, h * 0.10f), 14f, Color(0xFFFFC94D).copy(alpha = 0.85f))
+                drawCircle(p.decoTeal.copy(alpha = 0.5f), 6f, Offset(w * 0.32f, h * 0.16f))
+                drawCircle(Color(0xFFFFC94D).copy(alpha = 0.7f), 5f, Offset(w * 0.70f, h * 0.26f))
+                drawCircle(p.decoGreen.copy(alpha = 0.65f), 7f, Offset(w * 0.10f, h * 0.72f))
+                drawCircle(p.decoPink.copy(alpha = 0.45f), 4.5f, Offset(w * 0.58f, h * 0.12f))
+                drawCircle(p.decoTeal.copy(alpha = 0.4f), 4f, Offset(w * 0.90f, h * 0.38f))
                 // 脚下的柔软地影：一大一小两层椭圆，边缘感更软
                 val shadow = if (p.isDark) Color.Black else Color(0xFFB07A45)
                 drawOval(
                     color = shadow.copy(alpha = if (p.isDark) 0.34f else 0.16f),
-                    topLeft = Offset(w * 0.10f, h - 30f),
-                    size = Size(w * 0.80f, 30f),
+                    topLeft = Offset(w * 0.18f, h - 30f),
+                    size = Size(w * 0.64f, 30f),
                 )
                 drawOval(
                     color = shadow.copy(alpha = if (p.isDark) 0.30f else 0.14f),
-                    topLeft = Offset(w * 0.20f, h - 24f),
-                    size = Size(w * 0.60f, 22f),
+                    topLeft = Offset(w * 0.26f, h - 24f),
+                    size = Size(w * 0.48f, 22f),
                 )
             }
             Row(verticalAlignment = Alignment.Bottom) {
                 MascotArt(Mascot.DRAGON, size = each)
-                MascotArt(Mascot.FROG, size = each)
+                // 负间距让双宝肩并肩，像效果图里贴在一起
+                MascotArt(Mascot.FROG, size = each, modifier = Modifier.offset(x = (-18).dp))
             }
         }
     }
@@ -198,7 +204,7 @@ fun NailongProfileCard(footprint: String? = null, modifier: Modifier = Modifier)
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(64.dp).clip(CircleShape).background(p.primarySoft),
+                Modifier.size(64.dp).clip(CircleShape).background(p.decoTealSoft),
                 contentAlignment = Alignment.Center,
             ) {
                 MascotArt(Mascot.DRAGON, size = 54.dp, bob = false)
@@ -219,13 +225,13 @@ fun NailongProfileCard(footprint: String? = null, modifier: Modifier = Modifier)
                 if (footprint != null) {
                     Spacer(Modifier.height(6.dp))
                     Box(
-                        Modifier.clip(RoundedCornerShape(999.dp)).background(p.primarySoft)
+                        Modifier.clip(RoundedCornerShape(999.dp)).background(p.decoGreenSoft)
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Text(
                             footprint,
                             fontSize = 11.sp, fontFamily = Fonts.cn,
-                            fontWeight = FontWeight.SemiBold, color = p.primaryDark, maxLines = 1,
+                            fontWeight = FontWeight.SemiBold, color = p.decoGreen, maxLines = 1,
                         )
                     }
                 }

@@ -207,7 +207,7 @@ fun <T> Segmented(
             .shadow(2.dp, RoundedCornerShape(Dim.pill), clip = false)
             .clip(RoundedCornerShape(Dim.pill))
             .background(p.fill)
-            .border(1.dp, p.border, RoundedCornerShape(Dim.pill))
+            .border(1.dp, p.decoTeal.copy(alpha = 0.35f), RoundedCornerShape(Dim.pill))
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -257,7 +257,7 @@ fun SectionHeader(
                 .width(6.dp)
                 .height(22.dp)
                 .clip(RoundedCornerShape(Dim.pill))
-                .background(p.primary)
+                .background(p.decoTeal)
         )
         Spacer(Modifier.width(10.dp))
         Text(
@@ -268,7 +268,9 @@ fun SectionHeader(
             color = p.textDark,
             modifier = Modifier.weight(1f),
         )
-        Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFFFC94D)))
+        Box(Modifier.size(7.dp).clip(CircleShape).background(p.decoPink))
+        Spacer(Modifier.width(5.dp))
+        Box(Modifier.size(5.dp).clip(CircleShape).background(Color(0xFFFFC94D)))
         if (trailing != null) {
             Spacer(Modifier.width(8.dp))
             trailing()
@@ -353,7 +355,19 @@ fun EmptyState(
             }
             MascotDuo()
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
+        // 效果图同款小徽章：青瓷底小药丸
+        Box(
+            Modifier.clip(RoundedCornerShape(999.dp)).background(p.decoTealSoft)
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+        ) {
+            Text(
+                "奶龙小窝",
+                fontSize = 11.sp, fontFamily = Fonts.cn,
+                fontWeight = FontWeight.Bold, color = p.decoTeal, maxLines = 1,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
         Text(
             title,
             fontSize = 20.sp,
@@ -361,7 +375,9 @@ fun EmptyState(
             fontWeight = FontWeight.Bold,
             color = p.textDark,
             textAlign = TextAlign.Center,
-            lineHeight = 27.sp,
+            // 中文字体上下留白大，行高太紧会把字形上下切掉（截图实测）
+            lineHeight = 32.sp,
+            modifier = Modifier.padding(vertical = 2.dp),
         )
         Spacer(Modifier.height(8.dp))
         Text(
@@ -420,7 +436,12 @@ fun SearchField(
             .padding(start = 18.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Default.Search, null, tint = p.primaryDark, modifier = Modifier.size(18.dp))
+        Box(
+            Modifier.size(30.dp).clip(CircleShape).background(p.decoTealSoft),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Default.Search, null, tint = p.decoTeal, modifier = Modifier.size(16.dp))
+        }
         Spacer(Modifier.width(10.dp))
         BasicTextField(
             value = value,
@@ -468,10 +489,10 @@ fun SettingRow(
         if (icon != null) {
             // 图标住在柔软的圆圈里，像一颗小糖
             Box(
-                Modifier.size(42.dp).clip(CircleShape).background(p.primarySoft),
+                Modifier.size(42.dp).clip(CircleShape).background(p.decoTealSoft),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, null, tint = p.primaryDark, modifier = Modifier.size(20.dp))
+                Icon(icon, null, tint = p.decoTeal, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(14.dp))
         }

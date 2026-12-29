@@ -215,9 +215,9 @@ fun AppRoot(
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = p.primary,
+                                    selectedIconColor = p.decoTeal,
                                     selectedTextColor = p.primary,
-                                    indicatorColor = p.primarySoft,
+                                    indicatorColor = p.decoTealSoft,
                                     unselectedIconColor = p.sub,
                                     unselectedTextColor = p.sub,
                                 ),
@@ -270,9 +270,9 @@ fun AppRoot(
                                 )
                             },
                             colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = p.primary,
+                                selectedIconColor = p.decoTeal,
                                 selectedTextColor = p.primary,
-                                indicatorColor = p.primarySoft,
+                                indicatorColor = p.decoTealSoft,
                                 unselectedIconColor = p.sub,
                                 unselectedTextColor = p.sub,
                             ),
@@ -281,19 +281,19 @@ fun AppRoot(
                     Spacer(Modifier.weight(1f))
                     SoftIconButton(onClick = { state.sync() }) {
                         if (state.syncing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = p.primary)
-                        else Icon(Icons.Default.Sync, "同步", tint = p.sub, modifier = Modifier.size(20.dp))
+                        else Icon(Icons.Default.Sync, "同步", tint = p.decoTeal, modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.height(8.dp))
                     SoftIconButton(onClick = { showNotes = true }) {
-                        Icon(Icons.Default.Bookmarks, "阅读标注", tint = p.sub, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Bookmarks, "阅读标注", tint = p.decoPink, modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.height(8.dp))
                     SoftIconButton(onClick = { showExport = true }) {
-                        Icon(Icons.Default.FileDownload, "导出", tint = p.sub, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.FileDownload, "导出", tint = p.decoGreen, modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.height(8.dp))
                     SoftIconButton(onClick = { showSettings = true }) {
-                        Icon(Icons.Default.Settings, "设置", tint = p.sub, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Settings, "设置", tint = p.decoTeal, modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.height(12.dp))
                 }
@@ -487,7 +487,7 @@ private fun SoftIconButton(onClick: () -> Unit, size: Dp = 40.dp, content: @Comp
     val p = palette()
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(size).clip(CircleShape).background(p.fill),
+        modifier = Modifier.size(size).clip(CircleShape).background(p.decoTealSoft.copy(alpha = 0.55f)),
     ) {
         content()
     }
@@ -521,7 +521,7 @@ private fun HomeBar(
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(52.dp).clip(CircleShape).background(p.primarySoft),
+                    Modifier.size(52.dp).clip(CircleShape).background(p.decoTealSoft),
                     contentAlignment = Alignment.Center,
                 ) {
                     MascotArt(Mascot.DRAGON, size = 44.dp, bob = false)
@@ -557,19 +557,19 @@ private fun HomeBar(
                 ) {
                     SoftIconButton(size = 36.dp, onClick = onSync) {
                         if (syncing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = p.primary)
-                        else Icon(Icons.Default.Sync, "同步", tint = p.sub, modifier = Modifier.size(18.dp))
+                        else Icon(Icons.Default.Sync, "同步", tint = p.decoTeal, modifier = Modifier.size(18.dp))
                     }
                     Spacer(Modifier.width(6.dp))
                     SoftIconButton(size = 36.dp, onClick = onNotes) {
-                        Icon(Icons.Default.Bookmarks, "阅读标注", tint = p.sub, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Bookmarks, "阅读标注", tint = p.decoPink, modifier = Modifier.size(18.dp))
                     }
                     Spacer(Modifier.width(6.dp))
                     SoftIconButton(size = 36.dp, onClick = onExport) {
-                        Icon(Icons.Default.FileDownload, "导出", tint = p.sub, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.FileDownload, "导出", tint = p.decoGreen, modifier = Modifier.size(18.dp))
                     }
                     Spacer(Modifier.width(6.dp))
                     SoftIconButton(size = 36.dp, onClick = onSettings) {
-                        Icon(Icons.Default.Settings, "设置", tint = p.sub, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Settings, "设置", tint = p.decoTeal, modifier = Modifier.size(18.dp))
                     }
                 }
             }
