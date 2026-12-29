@@ -163,7 +163,7 @@ fun ReaderScreen(
 
             if (diary == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    EmptyState(Icons.Default.Notes, "没有可阅读的日记", "先写一篇，再回来划线写想法")
+                    EmptyState(Icons.Default.Notes, "奶龙还没有可读的页", "先写一篇，再回来划线写想法")
                 }
             } else {
                 Column(

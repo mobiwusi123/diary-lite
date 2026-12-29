@@ -8,9 +8,18 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,7 +36,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -56,6 +70,7 @@ fun MascotArt(
     size: Dp = 96.dp,
     bob: Boolean = true,
     modifier: Modifier = Modifier,
+    zoom: Float = 1f,
 ) {
     val transition = rememberInfiniteTransition(label = "mascot")
     val lift by transition.animateFloat(
@@ -76,7 +91,13 @@ fun MascotArt(
         contentScale = ContentScale.Fit,
         modifier = modifier
             .size(size)
-            .offset(y = (-lift * 5).dp),
+            .offset(y = (-lift * 5).dp)
+            // 吉祥物图是竖版，塞进圆圈/胶囊会显得小；zoom 放大填满，头往下挪一点不被裁
+            .graphicsLayer(
+                scaleX = zoom,
+                scaleY = zoom,
+                translationY = if (zoom > 1f) size.value * 0.10f else 0f,
+            ),
     )
 }
 
@@ -161,6 +182,62 @@ fun MascotDuo(modifier: Modifier = Modifier) {
                 MascotArt(Mascot.DRAGON, size = each)
                 MascotArt(Mascot.FROG, size = each)
             }
+        }
+    }
+}
+
+/**
+ * 奶龙档案：用户身份卡——一只热爱记录与阅读的奶龙。
+ * 统计页和设置页共用，footprint 传现成统计文案即可，不碰数据层。
+ */
+@Composable
+fun NailongProfileCard(footprint: String? = null, modifier: Modifier = Modifier) {
+    val p = palette()
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = p.card,
+        border = androidx.compose.foundation.BorderStroke(1.dp, p.border),
+        shadowElevation = 3.dp,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(64.dp).clip(CircleShape).background(p.primarySoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                MascotArt(Mascot.DRAGON, size = 62.dp, bob = false, zoom = 1.55f)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "奶龙档案",
+                    fontSize = 17.sp, fontFamily = Fonts.cn,
+                    fontWeight = FontWeight.Bold, color = p.textDark, maxLines = 1,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "热爱记录与阅读的奶龙",
+                    fontSize = 13.sp, fontFamily = Fonts.cn, color = p.sub,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                if (footprint != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        Modifier.clip(RoundedCornerShape(999.dp)).background(p.primarySoft)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            footprint,
+                            fontSize = 11.sp, fontFamily = Fonts.cn,
+                            fontWeight = FontWeight.SemiBold, color = p.primaryDark, maxLines = 1,
+                        )
+                    }
+                }
+            }
+            MascotArt(Mascot.FROG, size = 44.dp, bob = false, zoom = 1.15f)
         }
     }
 }

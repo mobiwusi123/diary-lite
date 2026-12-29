@@ -178,7 +178,7 @@ private fun DayList(diaries: List<Diary>, selected: Long, onOpen: (Diary) -> Uni
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             EmptyState(
                 icon = Icons.Default.CalendarMonth,
-                title = "空白的一天",
+                title = "奶龙这一天没记",
                 subtitle = hint,
             )
         }
@@ -334,7 +334,7 @@ fun StatsPane(diaries: List<Diary>, modifier: Modifier = Modifier) {
 
     if (diaries.isEmpty()) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            EmptyState(Icons.Default.Insights, "还没有数据", "写几篇日记之后这里会显示记录习惯")
+            EmptyState(Icons.Default.Insights, "奶龙的足迹还没开始", "写几篇日记之后，这里会留下奶龙的记录足迹")
         }
         return
     }
@@ -396,6 +396,10 @@ fun StatsPane(diaries: List<Diary>, modifier: Modifier = Modifier) {
             onSelect = { range = it },
         )
         Spacer(Modifier.height(14.dp))
+
+        // 奶龙档案：身份 + 现成统计拼的足迹文案
+        NailongProfileCard(footprint = "已记 $total 篇 · 陪伴 $days 天")
+        Spacer(Modifier.height(12.dp))
 
         // 主数字：连续天数最显眼
         Surface(

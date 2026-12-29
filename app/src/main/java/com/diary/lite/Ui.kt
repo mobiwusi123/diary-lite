@@ -324,7 +324,7 @@ fun EmptyState(
 ) {
     val p = palette()
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // 小龙 + 小蛙双人组陪你等第一篇日记，身后撒一圈圆点和爱心

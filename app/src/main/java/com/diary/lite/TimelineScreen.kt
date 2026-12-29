@@ -137,20 +137,20 @@ fun TimelinePane(
         }
 
         if (shown.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().padding(bottom = 96.dp), contentAlignment = Alignment.Center) {
                 if (diaries.isEmpty()) {
                     EmptyState(
                         icon = Icons.Default.EditNote,
-                        title = "写下第一篇日记",
-                        subtitle = "记录此刻，之后每一篇都会留在这里",
+                        title = "奶龙还没记下第一页",
+                        subtitle = "热爱记录的奶龙，从这一页开始吧",
                         actionLabel = "开始写",
                         onAction = onWrite,
                     )
                 } else {
                     EmptyState(
                         icon = Icons.Default.EditNote,
-                        title = "没有匹配的日记",
-                        subtitle = if (query.isNotBlank()) "换个关键词，或者清掉筛选条件" else "这个筛选条件下还没有日记",
+                        title = "奶龙没找到这一页",
+                        subtitle = if (query.isNotBlank()) "换个关键词，或者清掉筛选条件" else "这个筛选条件下奶龙还没记过",
                         actionLabel = "清掉筛选",
                         onAction = { onQuery(""); onFilter(TimelineFilter.ALL) },
                     )
@@ -306,17 +306,18 @@ fun DiaryCard(
             .padding(start = Dim.page, end = Dim.page, bottom = 14.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        // 左侧日期栏：大数字坐在软圆里，下面挂星期小药丸
+        // 左侧日期栏：日期和星期收进同一颗竖胶囊，不再上下脱节
         Column(
             Modifier.width(56.dp).padding(top = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
+            Column(
                 Modifier
-                    .size(54.dp)
-                    .clip(CircleShape)
-                    .background(if (selected) p.primarySoft else p.fill),
-                contentAlignment = Alignment.Center,
+                    .width(54.dp)
+                    .clip(RoundedCornerShape(27.dp))
+                    .background(if (selected) p.primarySoft else p.fill)
+                    .padding(vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
                     Dates.day(d.createTime),
@@ -327,14 +328,7 @@ fun DiaryCard(
                     lineHeight = 26.sp,
                     maxLines = 1,
                 )
-            }
-            Spacer(Modifier.height(6.dp))
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(if (selected) p.primarySoft else p.fill)
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-            ) {
+                Spacer(Modifier.height(2.dp))
                 Text(
                     Dates.week(d.createTime),
                     fontSize = 10.sp,
@@ -343,10 +337,10 @@ fun DiaryCard(
                     color = if (selected) p.primaryDark else p.sub,
                     maxLines = 1,
                 )
-            }
-            if (d.isPinned) {
-                Spacer(Modifier.height(6.dp))
-                Box(Modifier.size(6.dp).clip(CircleShape).background(p.primary))
+                if (d.isPinned) {
+                    Spacer(Modifier.height(6.dp))
+                    Box(Modifier.size(6.dp).clip(CircleShape).background(p.primary))
+                }
             }
         }
         Spacer(Modifier.width(12.dp))

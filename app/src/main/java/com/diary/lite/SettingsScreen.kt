@@ -334,16 +334,18 @@ fun SettingsScreen(
 
             // ── 关于 ──
             SectionHeader("关于")
+            NailongProfileCard()
+            Spacer(Modifier.height(12.dp))
             AppCard(padding = PaddingValues(Dim.pad)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    MascotArt(Mascot.FROG, size = 36.dp, bob = false)
+                    MascotArt(Mascot.FROG, size = 48.dp, bob = false, zoom = 1.2f)
                     Spacer(Modifier.width(8.dp))
                     Text("阅记 $versionName", fontSize = 14.sp, fontFamily = Fonts.cn,
                         fontWeight = FontWeight.SemiBold, color = p.textDark)
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "本地优先，只同步到你自己的 WebDAV。删除是软删除，多端同步时能正确传播。" +
+                    "这里住着一只热爱记录与阅读的奶龙。本地优先，只同步到你自己的 WebDAV。删除是软删除，多端同步时能正确传播。" +
                         "日记导出在时间线右上角。",
                     fontSize = 12.sp, fontFamily = Fonts.cn, color = p.sub, lineHeight = 18.sp,
                 )

@@ -112,8 +112,8 @@ fun ReadingNotesScreen(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 EmptyState(
                     icon = Icons.Default.Bookmarks,
-                    title = if (onlyNotes) "还没有笔记" else "还没有划线或笔记",
-                    subtitle = "读书或看日记时选中文字，就能划线、写笔记",
+                    title = if (onlyNotes) "奶龙还没写笔记" else "奶龙还没划线",
+                    subtitle = "读书或看日记时选中文字，奶龙就能划线、写笔记",
                 )
             }
         } else {

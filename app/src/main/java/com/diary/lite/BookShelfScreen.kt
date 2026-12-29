@@ -117,8 +117,8 @@ fun BookShelfScreen(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 EmptyState(
                     icon = Icons.AutoMirrored.Filled.MenuBook,
-                    title = "书架还空着",
-                    subtitle = "导入 TXT 或 EPUB 书籍，读到哪里、划了哪句都会记住",
+                    title = "奶龙的书架还空着",
+                    subtitle = "导入 TXT 或 EPUB 书籍，奶龙读到哪里、划了哪句都会记住",
                     actionLabel = "导入书籍",
                     onAction = { picker.launch("*/*") },
                 )

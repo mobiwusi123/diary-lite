@@ -240,10 +240,10 @@ fun AppRoot(
                     ),
                 ) {
                     Row(
-                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        MascotArt(Mascot.DRAGON, size = 46.dp, bob = false)
+                        MascotArt(Mascot.DRAGON, size = 54.dp, bob = false, zoom = 1.35f)
                         Spacer(Modifier.width(8.dp))
                         Text("写日记", fontFamily = Fonts.cn, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
@@ -352,7 +352,7 @@ fun AppRoot(
                                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                             EmptyState(
                                                 icon = Icons.Default.MenuBook,
-                                                title = "挑一篇看看",
+                                                title = "奶龙挑一篇看看",
                                                 subtitle = "左边点一下日记，详情会出现在这里",
                                             )
                                         }
@@ -523,7 +523,7 @@ private fun HomeBar(
                     Modifier.size(64.dp).clip(CircleShape).background(p.primarySoft),
                     contentAlignment = Alignment.Center,
                 ) {
-                    MascotArt(Mascot.DRAGON, size = 54.dp, bob = false)
+                    MascotArt(Mascot.DRAGON, size = 62.dp, bob = false, zoom = 1.55f)
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
@@ -538,7 +538,7 @@ private fun HomeBar(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        "共${count}篇 · 今天也记一点吧",
+                        "奶龙 · 热爱记录与阅读 · 共${count}篇",
                         fontSize = 13.sp,
                         fontFamily = Fonts.cn,
                         color = p.sub,
