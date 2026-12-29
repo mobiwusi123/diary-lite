@@ -263,17 +263,12 @@ fun EmptyState(
 ) {
     val p = palette()
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier.size(168.dp).clip(CircleShape).background(p.primarySoft.copy(alpha = 0.55f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            // 小龙 + 小蛙双人组陪你等第一篇日记
-            MascotDuo()
-        }
-        Spacer(Modifier.height(16.dp))
+        // 小龙 + 小蛙双人组陪你等第一篇日记（不再套大圆圈，留白收紧）
+        MascotDuo()
+        Spacer(Modifier.height(12.dp))
         Text(title, fontSize = 16.sp, fontFamily = Fonts.cn, fontWeight = FontWeight.Bold, color = p.textDark)
         Spacer(Modifier.height(6.dp))
         Text(

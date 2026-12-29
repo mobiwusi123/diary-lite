@@ -204,13 +204,13 @@ fun AppRoot(
                     onClick = { openEditor(null) },
                     containerColor = p.primary,
                     contentColor = p.onPrimary,
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(28.dp),
                 ) {
                     Row(
-                        Modifier.padding(horizontal = 14.dp),
+                        Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        MascotArt(Mascot.DRAGON, size = 30.dp, bob = false)
+                        MascotArt(Mascot.DRAGON, size = 42.dp, bob = false)
                         Spacer(Modifier.width(6.dp))
                         Text("写日记", fontFamily = Fonts.cn, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
@@ -453,20 +453,20 @@ private fun HomeBar(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MascotArt(Mascot.DRAGON, size = 40.dp, bob = false)
+        MascotArt(Mascot.DRAGON, size = 48.dp, bob = false)
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text("阅记", fontSize = 22.sp, fontFamily = Fonts.cn, fontWeight = FontWeight.Bold, color = p.textDark)
-            Text("共 $count 篇 · 今天也记一点吧", fontSize = 11.sp, fontFamily = Fonts.cn, color = p.sub)
+            Text("共${count}篇 · 今天也记一点吧", fontSize = 11.sp, fontFamily = Fonts.cn, color = p.sub, maxLines = 1, softWrap = false)
         }
         if (!wide) {
-            IconButton(onClick = onSync) {
+            IconButton(onClick = onSync, modifier = Modifier.size(40.dp)) {
                 if (syncing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = p.primary)
                 else Icon(Icons.Default.Sync, "同步", tint = p.sub)
             }
-            IconButton(onClick = onNotes) { Icon(Icons.Default.Bookmarks, "阅读标注", tint = p.sub) }
-            IconButton(onClick = onExport) { Icon(Icons.Default.FileDownload, "导出", tint = p.sub) }
-            IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "设置", tint = p.sub) }
+            IconButton(onClick = onNotes, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.Bookmarks, "阅读标注", tint = p.sub) }
+            IconButton(onClick = onExport, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.FileDownload, "导出", tint = p.sub) }
+            IconButton(onClick = onSettings, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.Settings, "设置", tint = p.sub) }
         }
     }
 }

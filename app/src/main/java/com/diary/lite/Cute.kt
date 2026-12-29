@@ -72,8 +72,8 @@ fun MascotArt(
 /** 空状态的双人组：小龙 + 小蛙并排。 */
 @Composable
 fun MascotDuo(modifier: Modifier = Modifier) {
-    Row(modifier) {
-        MascotArt(Mascot.DRAGON, size = 96.dp)
-        MascotArt(Mascot.FROG, size = 96.dp)
+    Row(modifier, verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
+        MascotArt(Mascot.DRAGON, size = 168.dp)
+        MascotArt(Mascot.FROG, size = 168.dp)
     }
 }
