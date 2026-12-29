@@ -323,15 +323,18 @@ fun EmptyState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     art: EmptyArt? = null,
+    compact: Boolean = false,
 ) {
     val p = palette()
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp),
+        Modifier.fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = if (compact) 4.dp else 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // 小龙 + 小蛙双人组陪你等第一篇日记，身后撒一圈圆点和爱心
+        // compact 用于日历下方的小区域：吉祥物和间距一起缩小，不挤日历
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxWidth().height(230.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(if (compact) 118.dp else 230.dp)) {
                 val w = size.width
                 val h = size.height
                 // 一圈大小不一的糖果圆点
@@ -353,9 +356,9 @@ fun EmptyState(
                 drawEmptyHeart(Offset(w * 0.91f, h * 0.50f), 19f, Color(0xFFF58AA2).copy(alpha = 0.55f))
                 drawEmptyHeart(Offset(w * 0.78f, h * 0.20f), 15f, Color(0xFFFFC94D).copy(alpha = 0.8f))
             }
-            MascotDuo()
+            MascotDuo(if (compact) Modifier.width(210.dp) else Modifier)
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (compact) 4.dp else 14.dp))
         // 效果图同款小徽章：强调色浅底小药丸，随强调色走
         Box(
             Modifier.clip(RoundedCornerShape(999.dp)).background(p.decoAccentSoft)
@@ -367,22 +370,22 @@ fun EmptyState(
                 fontWeight = FontWeight.Bold, color = p.decoAccent, maxLines = 1,
             )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(if (compact) 4.dp else 10.dp))
         Text(
             title,
-            fontSize = 20.sp,
+            fontSize = if (compact) 16.sp else 20.sp,
             fontFamily = Fonts.cn,
             fontWeight = FontWeight.Bold,
             color = p.textDark,
             textAlign = TextAlign.Center,
             // 中文字体上下留白大，行高太紧会把字形上下切掉（截图实测）
-            lineHeight = 32.sp,
+            lineHeight = if (compact) 24.sp else 32.sp,
             modifier = Modifier.padding(vertical = 2.dp),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(if (compact) 2.dp else 8.dp))
         Text(
             subtitle,
-            fontSize = 14.sp,
+            fontSize = if (compact) 12.sp else 14.sp,
             fontFamily = Fonts.cn,
             color = p.sub,
             textAlign = TextAlign.Center,

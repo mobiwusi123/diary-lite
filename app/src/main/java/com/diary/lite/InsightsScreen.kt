@@ -123,11 +123,11 @@ fun CalendarPane(
             }
         }
     } else {
-        // 手机竖屏：月历在上，当天日记在下
+        // 手机竖屏：不滚动。月历按完整高度先占位，下面的当天记录区
+        // 只拿剩下的空间（weight），并缩小空状态，绝不盖住日历最后一行。
         Column(modifier.fillMaxSize()) {
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState())
-                    .padding(horizontal = Dim.page, vertical = 12.dp),
+                Modifier.padding(horizontal = Dim.page, vertical = 8.dp),
             ) {
                 MonthGridCard(
                     y = y, mo = mo, maxDay = maxDay, startDow = startDow,
@@ -147,44 +147,56 @@ fun CalendarPane(
                     .background(p.card)
                     .padding(horizontal = Dim.page),
             ) {
-                DayList(diaries = diaries, selected = selected, onOpen = onOpen, hint = "上面挑个有圆点的日子看看")
+                DayList(
+                    diaries = diaries, selected = selected, onOpen = onOpen,
+                    hint = "上面挑个有圆点的日子看看", compact = true,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun DayList(diaries: List<Diary>, selected: Long, onOpen: (Diary) -> Unit, hint: String) {
+private fun DayList(
+    diaries: List<Diary>, selected: Long, onOpen: (Diary) -> Unit, hint: String,
+    compact: Boolean = false,
+) {
     val p = palette()
     val dayDiaries = remember(diaries, selected) {
         diaries.filter { Dates.sameDay(it.createTime, selected) }.sortedByDescending { it.createTime }
     }
+    Column(Modifier.fillMaxSize()) {
     Text(
         Dates.date(selected),
         fontSize = 17.sp,
         fontFamily = Fonts.cn,
         fontWeight = FontWeight.Bold,
         color = p.textDark,
-        modifier = Modifier.padding(top = 16.dp),
+        modifier = Modifier.padding(top = if (compact) 10.dp else 16.dp),
     )
     Text(
         if (dayDiaries.isEmpty()) "这一天没有记录" else "这一天写了 ${dayDiaries.size} 篇",
         fontSize = 12.sp,
         fontFamily = Fonts.cn,
         color = p.sub,
-        modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
+        modifier = Modifier.padding(top = 2.dp, bottom = if (compact) 4.dp else 10.dp),
     )
     if (dayDiaries.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        // 只占日历下面剩下的高度，空状态在 compact 时同步缩小
+        Box(
+            Modifier.fillMaxWidth().weight(1f),
+            contentAlignment = Alignment.Center,
+        ) {
             EmptyState(
                 icon = Icons.Default.CalendarMonth,
                 title = "奶龙这一天没记",
                 subtitle = hint,
+                compact = compact,
             )
         }
     } else {
         LazyColumn(
-            Modifier.fillMaxSize(),
+            Modifier.fillMaxWidth().weight(1f),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Dim.listBottom),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -209,6 +221,7 @@ private fun DayList(diaries: List<Diary>, selected: Long, onOpen: (Diary) -> Uni
                 }
             }
         }
+    }
     }
 }
 
@@ -244,7 +257,7 @@ private fun MonthGridCard(
         var day = 1
         var dow = 0
         while (day <= maxDay) {
-            Row(Modifier.fillMaxWidth().height(46.dp)) {
+            Row(Modifier.fillMaxWidth().height(42.dp)) {
                 for (i in 0..6) {
                     Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                         if (dow >= startDow && day <= maxDay) {
