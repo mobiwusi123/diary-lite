@@ -207,7 +207,7 @@ fun <T> Segmented(
             .shadow(2.dp, RoundedCornerShape(Dim.pill), clip = false)
             .clip(RoundedCornerShape(Dim.pill))
             .background(p.fill)
-            .border(1.dp, p.decoTeal.copy(alpha = 0.35f), RoundedCornerShape(Dim.pill))
+            .border(1.dp, p.decoAccent.copy(alpha = 0.35f), RoundedCornerShape(Dim.pill))
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -257,7 +257,7 @@ fun SectionHeader(
                 .width(6.dp)
                 .height(22.dp)
                 .clip(RoundedCornerShape(Dim.pill))
-                .background(p.decoTeal)
+                .background(p.decoAccent)
         )
         Spacer(Modifier.width(10.dp))
         Text(
@@ -356,15 +356,15 @@ fun EmptyState(
             MascotDuo()
         }
         Spacer(Modifier.height(14.dp))
-        // 效果图同款小徽章：青瓷底小药丸
+        // 效果图同款小徽章：强调色浅底小药丸，随强调色走
         Box(
-            Modifier.clip(RoundedCornerShape(999.dp)).background(p.decoTealSoft)
+            Modifier.clip(RoundedCornerShape(999.dp)).background(p.decoAccentSoft)
                 .padding(horizontal = 12.dp, vertical = 4.dp),
         ) {
             Text(
                 "奶龙小窝",
                 fontSize = 11.sp, fontFamily = Fonts.cn,
-                fontWeight = FontWeight.Bold, color = p.decoTeal, maxLines = 1,
+                fontWeight = FontWeight.Bold, color = p.decoAccent, maxLines = 1,
             )
         }
         Spacer(Modifier.height(10.dp))
@@ -437,10 +437,10 @@ fun SearchField(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(30.dp).clip(CircleShape).background(p.decoTealSoft),
+            Modifier.size(30.dp).clip(CircleShape).background(p.decoAccentSoft),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Default.Search, null, tint = p.decoTeal, modifier = Modifier.size(16.dp))
+            Icon(Icons.Default.Search, null, tint = p.decoAccent, modifier = Modifier.size(16.dp))
         }
         Spacer(Modifier.width(10.dp))
         BasicTextField(
@@ -489,10 +489,10 @@ fun SettingRow(
         if (icon != null) {
             // 图标住在柔软的圆圈里，像一颗小糖
             Box(
-                Modifier.size(42.dp).clip(CircleShape).background(p.decoTealSoft),
+                Modifier.size(42.dp).clip(CircleShape).background(p.decoAccentSoft),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, null, tint = p.decoTeal, modifier = Modifier.size(20.dp))
+                Icon(icon, null, tint = p.decoAccent, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(14.dp))
         }

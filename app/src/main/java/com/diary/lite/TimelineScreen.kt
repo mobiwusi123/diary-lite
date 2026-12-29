@@ -213,14 +213,14 @@ private fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** 卡片上的标签/置顶小药丸：按标签名轮换青瓷/粉/绿/奶黄，像效果图彩色小贴纸。 */
+/** 卡片上的标签/置顶小药丸：按标签名轮换强调色/粉/绿/奶黄，像效果图彩色小贴纸。 */
 @Composable
 private fun TagChip(text: String, leading: ImageVector? = null) {
     val p = palette()
     val (bg, fg) = if (leading != null) {
         Color(0xFFFFF0C9) to Color(0xFF9A6A10)
     } else when (kotlin.math.abs(text.hashCode()) % 3) {
-        0 -> p.decoTealSoft to p.decoTeal
+        0 -> p.decoAccentSoft to p.decoAccent
         1 -> p.decoPinkSoft to p.decoPink
         else -> p.decoGreenSoft to p.decoGreen
     }
@@ -258,7 +258,7 @@ private fun MonthHeader(label: String, count: Int, pinned: Boolean) {
             .padding(start = Dim.page, end = Dim.page, top = 18.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(9.dp).clip(CircleShape).background(p.decoTeal))
+        Box(Modifier.size(9.dp).clip(CircleShape).background(p.decoAccent))
         Spacer(Modifier.width(4.dp))
         Box(Modifier.size(6.dp).clip(CircleShape).background(p.decoPink))
         Spacer(Modifier.width(8.dp))
@@ -273,7 +273,7 @@ private fun MonthHeader(label: String, count: Int, pinned: Boolean) {
         Box(
             Modifier
                 .clip(RoundedCornerShape(999.dp))
-                .background(p.decoGreenSoft)
+                .background(p.decoAccentSoft)
                 .padding(horizontal = 10.dp, vertical = 4.dp),
         ) {
             Text(
@@ -281,7 +281,7 @@ private fun MonthHeader(label: String, count: Int, pinned: Boolean) {
                 fontSize = 11.sp,
                 fontFamily = Fonts.cn,
                 fontWeight = FontWeight.Bold,
-                color = p.decoGreen,
+                color = p.decoAccent,
                 maxLines = 1,
             )
         }
@@ -324,7 +324,7 @@ fun DiaryCard(
                 Modifier
                     .width(54.dp)
                     .clip(RoundedCornerShape(27.dp))
-                    .background(if (selected) p.decoTealSoft else p.fill)
+                    .background(if (selected) p.decoAccentSoft else p.fill)
                     .padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -333,7 +333,7 @@ fun DiaryCard(
                     fontSize = 24.sp,
                     fontFamily = Fonts.day,
                     fontWeight = FontWeight.Bold,
-                    color = if (selected) p.decoTeal else p.textDark,
+                    color = if (selected) p.decoAccent else p.textDark,
                     lineHeight = 26.sp,
                     maxLines = 1,
                 )
@@ -343,7 +343,7 @@ fun DiaryCard(
                     fontSize = 10.sp,
                     fontFamily = Fonts.cn,
                     fontWeight = FontWeight.Medium,
-                    color = if (selected) p.decoTeal else p.sub,
+                    color = if (selected) p.decoAccent else p.sub,
                     maxLines = 1,
                 )
                 if (d.isPinned) {
@@ -426,7 +426,7 @@ fun DiaryCard(
                     Spacer(Modifier.weight(1f))
                     // 卡片小装饰：三颗糖果点，效果图同款
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(6.dp).clip(CircleShape).background(p.decoTeal.copy(alpha = 0.7f)))
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(p.decoAccent.copy(alpha = 0.7f)))
                         Spacer(Modifier.width(4.dp))
                         Box(Modifier.size(5.dp).clip(CircleShape).background(p.decoPink.copy(alpha = 0.7f)))
                         Spacer(Modifier.width(4.dp))

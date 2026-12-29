@@ -150,19 +150,19 @@ fun MascotDuo(modifier: Modifier = Modifier) {
                 val h = size.height
                 // 身后的小装饰（先画，吉祥物压在上面）
                 drawSparkle(Offset(w * 0.14f, h * 0.18f), 15f, Color(0xFFFFC94D).copy(alpha = 0.9f))
-                drawSparkle(Offset(w * 0.86f, h * 0.14f), 17f, p.decoTeal.copy(alpha = 0.75f))
+                drawSparkle(Offset(w * 0.86f, h * 0.14f), 17f, p.decoAccent.copy(alpha = 0.75f))
                 drawSparkle(Offset(w * 0.50f, h * 0.05f), 12f, p.decoPink.copy(alpha = 0.85f))
                 drawSparkle(Offset(w * 0.80f, h * 0.46f), 10f, Color(0xFFFFC94D).copy(alpha = 0.75f))
                 drawSparkle(Offset(w * 0.20f, h * 0.62f), 9f, p.decoGreen.copy(alpha = 0.7f))
-                drawSparkle(Offset(w * 0.66f, h * 0.08f), 8f, p.decoTeal.copy(alpha = 0.6f))
+                drawSparkle(Offset(w * 0.66f, h * 0.08f), 8f, p.decoAccent.copy(alpha = 0.6f))
                 drawHeart(Offset(w * 0.24f, h * 0.40f), 24f, p.decoPink.copy(alpha = 0.8f))
                 drawHeart(Offset(w * 0.82f, h * 0.68f), 18f, p.decoPink.copy(alpha = 0.6f))
                 drawHeart(Offset(w * 0.38f, h * 0.10f), 14f, Color(0xFFFFC94D).copy(alpha = 0.85f))
-                drawCircle(p.decoTeal.copy(alpha = 0.5f), 6f, Offset(w * 0.32f, h * 0.16f))
+                drawCircle(p.decoAccent.copy(alpha = 0.5f), 6f, Offset(w * 0.32f, h * 0.16f))
                 drawCircle(Color(0xFFFFC94D).copy(alpha = 0.7f), 5f, Offset(w * 0.70f, h * 0.26f))
                 drawCircle(p.decoGreen.copy(alpha = 0.65f), 7f, Offset(w * 0.10f, h * 0.72f))
                 drawCircle(p.decoPink.copy(alpha = 0.45f), 4.5f, Offset(w * 0.58f, h * 0.12f))
-                drawCircle(p.decoTeal.copy(alpha = 0.4f), 4f, Offset(w * 0.90f, h * 0.38f))
+                drawCircle(p.decoAccent.copy(alpha = 0.4f), 4f, Offset(w * 0.90f, h * 0.38f))
                 // 脚下的柔软地影：一大一小两层椭圆，边缘感更软
                 val shadow = if (p.isDark) Color.Black else Color(0xFFB07A45)
                 drawOval(
@@ -204,7 +204,7 @@ fun NailongProfileCard(footprint: String? = null, modifier: Modifier = Modifier)
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(64.dp).clip(CircleShape).background(p.decoTealSoft),
+                Modifier.size(64.dp).clip(CircleShape).background(p.decoAccentSoft),
                 contentAlignment = Alignment.Center,
             ) {
                 MascotArt(Mascot.DRAGON, size = 54.dp, bob = false)
@@ -225,13 +225,13 @@ fun NailongProfileCard(footprint: String? = null, modifier: Modifier = Modifier)
                 if (footprint != null) {
                     Spacer(Modifier.height(6.dp))
                     Box(
-                        Modifier.clip(RoundedCornerShape(999.dp)).background(p.decoGreenSoft)
+                        Modifier.clip(RoundedCornerShape(999.dp)).background(p.primarySoft)
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Text(
                             footprint,
                             fontSize = 11.sp, fontFamily = Fonts.cn,
-                            fontWeight = FontWeight.SemiBold, color = p.decoGreen, maxLines = 1,
+                            fontWeight = FontWeight.SemiBold, color = p.primaryDark, maxLines = 1,
                         )
                     }
                 }

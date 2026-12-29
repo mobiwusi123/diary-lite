@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -215,9 +216,9 @@ fun AppRoot(
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = p.decoTeal,
+                                    selectedIconColor = p.decoAccent,
                                     selectedTextColor = p.primary,
-                                    indicatorColor = p.decoTealSoft,
+                                    indicatorColor = p.decoAccentSoft,
                                     unselectedIconColor = p.sub,
                                     unselectedTextColor = p.sub,
                                 ),
@@ -229,11 +230,11 @@ fun AppRoot(
         },
         floatingActionButton = {
             if (tab == Tab.TIMELINE && !showSettings) {
-                // 奶黄胶囊：小龙探头 + 粗字，浅深色都用奶黄底配深棕字
+                // 强调色胶囊：小龙探头 + 粗字，底色随强调色走
                 FloatingActionButton(
                     onClick = { openEditor(null) },
-                    containerColor = Color(0xFFFFC94D),
-                    contentColor = Color(0xFF4A3205),
+                    containerColor = p.primary,
+                    contentColor = p.onPrimary,
                     shape = RoundedCornerShape(999.dp),
                     elevation = FloatingActionButtonDefaults.elevation(
                         defaultElevation = 10.dp,
@@ -270,9 +271,9 @@ fun AppRoot(
                                 )
                             },
                             colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = p.decoTeal,
+                                selectedIconColor = p.decoAccent,
                                 selectedTextColor = p.primary,
-                                indicatorColor = p.decoTealSoft,
+                                indicatorColor = p.decoAccentSoft,
                                 unselectedIconColor = p.sub,
                                 unselectedTextColor = p.sub,
                             ),
@@ -281,19 +282,19 @@ fun AppRoot(
                     Spacer(Modifier.weight(1f))
                     SoftIconButton(onClick = { state.sync() }) {
                         if (state.syncing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = p.primary)
-                        else Icon(Icons.Default.Sync, "同步", tint = p.decoTeal, modifier = Modifier.size(20.dp))
+                        else Icon(Icons.Default.Sync, "同步", tint = p.decoAccent, modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.height(8.dp))
                     SoftIconButton(onClick = { showNotes = true }) {
-                        Icon(Icons.Default.Bookmarks, "阅读标注", tint = p.decoPink, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Bookmarks, "阅读标注", tint = p.decoAccent, modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.height(8.dp))
                     SoftIconButton(onClick = { showExport = true }) {
-                        Icon(Icons.Default.FileDownload, "导出", tint = p.decoGreen, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.FileDownload, "导出", tint = p.decoAccent, modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.height(8.dp))
                     SoftIconButton(onClick = { showSettings = true }) {
-                        Icon(Icons.Default.Settings, "设置", tint = p.decoTeal, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Settings, "设置", tint = p.decoAccent, modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.height(12.dp))
                 }
@@ -485,9 +486,12 @@ fun AppRoot(
 @Composable
 private fun SoftIconButton(onClick: () -> Unit, size: Dp = 40.dp, content: @Composable () -> Unit) {
     val p = palette()
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier.size(size).clip(CircleShape).background(p.decoTealSoft.copy(alpha = 0.55f)),
+    // 用 Box 而不是 IconButton：IconButton 有 48dp 最小触摸区，会把 36dp 的圆撑大到互相重叠
+    Box(
+        modifier = Modifier.size(size).clip(CircleShape)
+            .background(p.primarySoft.copy(alpha = 0.55f))
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center,
     ) {
         content()
     }
@@ -521,7 +525,7 @@ private fun HomeBar(
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(52.dp).clip(CircleShape).background(p.decoTealSoft),
+                    Modifier.size(52.dp).clip(CircleShape).background(p.decoAccentSoft),
                     contentAlignment = Alignment.Center,
                 ) {
                     MascotArt(Mascot.DRAGON, size = 44.dp, bob = false)
@@ -557,19 +561,19 @@ private fun HomeBar(
                 ) {
                     SoftIconButton(size = 36.dp, onClick = onSync) {
                         if (syncing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = p.primary)
-                        else Icon(Icons.Default.Sync, "同步", tint = p.decoTeal, modifier = Modifier.size(18.dp))
+                        else Icon(Icons.Default.Sync, "同步", tint = p.decoAccent, modifier = Modifier.size(18.dp))
                     }
                     Spacer(Modifier.width(6.dp))
                     SoftIconButton(size = 36.dp, onClick = onNotes) {
-                        Icon(Icons.Default.Bookmarks, "阅读标注", tint = p.decoPink, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Bookmarks, "阅读标注", tint = p.decoAccent, modifier = Modifier.size(18.dp))
                     }
                     Spacer(Modifier.width(6.dp))
                     SoftIconButton(size = 36.dp, onClick = onExport) {
-                        Icon(Icons.Default.FileDownload, "导出", tint = p.decoGreen, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.FileDownload, "导出", tint = p.decoAccent, modifier = Modifier.size(18.dp))
                     }
                     Spacer(Modifier.width(6.dp))
                     SoftIconButton(size = 36.dp, onClick = onSettings) {
-                        Icon(Icons.Default.Settings, "设置", tint = p.decoTeal, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Settings, "设置", tint = p.decoAccent, modifier = Modifier.size(18.dp))
                     }
                 }
             }
