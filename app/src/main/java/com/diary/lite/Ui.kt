@@ -412,7 +412,7 @@ fun SearchField(
     Row(
         modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .height(44.dp)
             .shadow(if (p.isDark) 2.dp else 5.dp, RoundedCornerShape(Dim.pill), clip = false)
             .clip(RoundedCornerShape(Dim.pill))
             .background(p.card)
@@ -420,7 +420,7 @@ fun SearchField(
             .padding(start = 18.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Default.Search, null, tint = p.primaryDark, modifier = Modifier.size(20.dp))
+        Icon(Icons.Default.Search, null, tint = p.primaryDark, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
         BasicTextField(
             value = value,

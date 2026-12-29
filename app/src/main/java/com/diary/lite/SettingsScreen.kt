@@ -338,7 +338,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(12.dp))
             AppCard(padding = PaddingValues(Dim.pad)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    MascotArt(Mascot.FROG, size = 48.dp, bob = false, zoom = 1.2f)
+                    MascotArt(Mascot.FROG, size = 48.dp, bob = false)
                     Spacer(Modifier.width(8.dp))
                     Text("阅记 $versionName", fontSize = 14.sp, fontFamily = Fonts.cn,
                         fontWeight = FontWeight.SemiBold, color = p.textDark)

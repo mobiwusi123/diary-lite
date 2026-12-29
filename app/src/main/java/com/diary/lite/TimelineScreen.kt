@@ -115,11 +115,11 @@ fun TimelinePane(
             value = query,
             onValueChange = onQuery,
             placeholder = "搜索正文、地点、标签",
-            modifier = Modifier.padding(horizontal = Dim.page, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = Dim.page, vertical = 4.dp),
         )
         Row(
-            Modifier.fillMaxWidth().padding(start = Dim.page, end = Dim.page, top = 10.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().padding(start = Dim.page, end = Dim.page, top = 6.dp, bottom = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TimelineFilter.entries.forEach { f ->
@@ -191,7 +191,7 @@ private fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
     val p = palette()
     Box(
         Modifier
-            .height(38.dp)
+            .height(34.dp)
             .clip(RoundedCornerShape(999.dp))
             .background(if (selected) p.primary else p.fill)
             .then(
@@ -199,7 +199,7 @@ private fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
                 else Modifier.border(1.dp, p.border, RoundedCornerShape(999.dp))
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

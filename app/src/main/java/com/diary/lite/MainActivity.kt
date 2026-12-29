@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -240,10 +241,10 @@ fun AppRoot(
                     ),
                 ) {
                     Row(
-                        Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                        Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        MascotArt(Mascot.DRAGON, size = 54.dp, bob = false, zoom = 1.35f)
+                        MascotArt(Mascot.DRAGON, size = 44.dp, bob = false)
                         Spacer(Modifier.width(8.dp))
                         Text("写日记", fontFamily = Fonts.cn, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
@@ -482,11 +483,11 @@ fun AppRoot(
 
 /** 柔软的圆形图标按钮：fill 浅底圆，顶栏和宽屏侧栏共用。 */
 @Composable
-private fun SoftIconButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun SoftIconButton(onClick: () -> Unit, size: Dp = 40.dp, content: @Composable () -> Unit) {
     val p = palette()
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(40.dp).clip(CircleShape).background(p.fill),
+        modifier = Modifier.size(size).clip(CircleShape).background(p.fill),
     ) {
         content()
     }
@@ -511,35 +512,35 @@ private fun HomeBar(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = Dim.page, end = Dim.page, top = 12.dp, bottom = 8.dp),
-        shape = RoundedCornerShape(28.dp),
+            .padding(start = Dim.page, end = Dim.page, top = 8.dp, bottom = 4.dp),
+        shape = RoundedCornerShape(24.dp),
         color = p.card,
         border = BorderStroke(1.dp, p.border),
         shadowElevation = 3.dp,
     ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(64.dp).clip(CircleShape).background(p.primarySoft),
+                    Modifier.size(52.dp).clip(CircleShape).background(p.primarySoft),
                     contentAlignment = Alignment.Center,
                 ) {
-                    MascotArt(Mascot.DRAGON, size = 62.dp, bob = false, zoom = 1.55f)
+                    MascotArt(Mascot.DRAGON, size = 44.dp, bob = false)
                 }
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         "阅记",
-                        fontSize = 28.sp,
-                        lineHeight = 32.sp,
+                        fontSize = 23.sp,
+                        lineHeight = 26.sp,
                         fontFamily = Fonts.cn,
                         fontWeight = FontWeight.Bold,
                         color = p.textDark,
                         maxLines = 1,
                     )
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(1.dp))
                     Text(
                         "奶龙 · 热爱记录与阅读 · 共${count}篇",
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
                         fontFamily = Fonts.cn,
                         color = p.sub,
                         maxLines = 1,
@@ -548,27 +549,27 @@ private fun HomeBar(
                 }
             }
             if (!wide) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(6.dp))
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SoftIconButton(onClick = onSync) {
+                    SoftIconButton(size = 36.dp, onClick = onSync) {
                         if (syncing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = p.primary)
-                        else Icon(Icons.Default.Sync, "同步", tint = p.sub, modifier = Modifier.size(20.dp))
+                        else Icon(Icons.Default.Sync, "同步", tint = p.sub, modifier = Modifier.size(18.dp))
                     }
-                    Spacer(Modifier.width(8.dp))
-                    SoftIconButton(onClick = onNotes) {
-                        Icon(Icons.Default.Bookmarks, "阅读标注", tint = p.sub, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(6.dp))
+                    SoftIconButton(size = 36.dp, onClick = onNotes) {
+                        Icon(Icons.Default.Bookmarks, "阅读标注", tint = p.sub, modifier = Modifier.size(18.dp))
                     }
-                    Spacer(Modifier.width(8.dp))
-                    SoftIconButton(onClick = onExport) {
-                        Icon(Icons.Default.FileDownload, "导出", tint = p.sub, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(6.dp))
+                    SoftIconButton(size = 36.dp, onClick = onExport) {
+                        Icon(Icons.Default.FileDownload, "导出", tint = p.sub, modifier = Modifier.size(18.dp))
                     }
-                    Spacer(Modifier.width(8.dp))
-                    SoftIconButton(onClick = onSettings) {
-                        Icon(Icons.Default.Settings, "设置", tint = p.sub, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(6.dp))
+                    SoftIconButton(size = 36.dp, onClick = onSettings) {
+                        Icon(Icons.Default.Settings, "设置", tint = p.sub, modifier = Modifier.size(18.dp))
                     }
                 }
             }

@@ -38,7 +38,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
@@ -70,7 +69,6 @@ fun MascotArt(
     size: Dp = 96.dp,
     bob: Boolean = true,
     modifier: Modifier = Modifier,
-    zoom: Float = 1f,
 ) {
     val transition = rememberInfiniteTransition(label = "mascot")
     val lift by transition.animateFloat(
@@ -91,13 +89,8 @@ fun MascotArt(
         contentScale = ContentScale.Fit,
         modifier = modifier
             .size(size)
-            .offset(y = (-lift * 5).dp)
-            // 吉祥物图是竖版，塞进圆圈/胶囊会显得小；zoom 放大填满，头往下挪一点不被裁
-            .graphicsLayer(
-                scaleX = zoom,
-                scaleY = zoom,
-                translationY = if (zoom > 1f) size.value * 0.10f else 0f,
-            ),
+            .offset(y = (-lift * 5).dp),
+            // 不做放大裁切：Fit 保证整只奶龙/奶蛙完整露出，圆圈里靠内边距留白
     )
 }
 
@@ -208,7 +201,7 @@ fun NailongProfileCard(footprint: String? = null, modifier: Modifier = Modifier)
                 Modifier.size(64.dp).clip(CircleShape).background(p.primarySoft),
                 contentAlignment = Alignment.Center,
             ) {
-                MascotArt(Mascot.DRAGON, size = 62.dp, bob = false, zoom = 1.55f)
+                MascotArt(Mascot.DRAGON, size = 54.dp, bob = false)
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
@@ -237,7 +230,7 @@ fun NailongProfileCard(footprint: String? = null, modifier: Modifier = Modifier)
                     }
                 }
             }
-            MascotArt(Mascot.FROG, size = 44.dp, bob = false, zoom = 1.15f)
+            MascotArt(Mascot.FROG, size = 44.dp, bob = false)
         }
     }
 }
