@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,7 +50,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -72,20 +77,21 @@ import androidx.compose.ui.unit.sp
 // ── token ───────────────────────────────────────────────────
 object Dim {
     /** 页面左右边距 */
-    val page = 16.dp
+    val page = 18.dp
     /** 卡片内边距 */
-    val pad = 16.dp
-    val padSm = 12.dp
+    val pad = 18.dp
+    val padSm = 14.dp
     /** 组件之间的常规间距 */
-    val gap = 12.dp
-    val gapSm = 8.dp
-    val gapXs = 4.dp
-    val radius = 22.dp
-    val radiusSm = 16.dp
-    val radiusXs = 8.dp
+    val gap = 14.dp
+    val gapSm = 9.dp
+    val gapXs = 5.dp
+    /** 大圆角是可爱感的一半来源 */
+    val radius = 26.dp
+    val radiusSm = 19.dp
+    val radiusXs = 12.dp
     val pill = 999.dp
     /** 列表底部留白，给悬浮按钮让位 */
-    val listBottom = 96.dp
+    val listBottom = 108.dp
     /** 宽屏双栏的断点 */
     val wide = 840.dp
 }
@@ -129,6 +135,7 @@ fun AppCard(
     onClick: (() -> Unit)? = null,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
+    val p = palette()
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -136,6 +143,9 @@ fun AppCard(
         shape = RoundedCornerShape(radius),
         color = color,
         border = BorderStroke(1.dp, border),
+        // 奶油底上浮着的暖白卡片：柔影比描边更能撑起层次
+        shadowElevation = if (p.isDark) 3.dp else 7.dp,
+        tonalElevation = 1.dp,
     ) {
         Column(Modifier.padding(padding), content = content)
     }
@@ -151,21 +161,34 @@ fun Pill(
     onClick: (() -> Unit)? = null,
 ) {
     val p = palette()
-    val bg = if (selected) p.primary else p.fill
+    val bg = if (selected) p.primary else p.card
     val fg = if (selected) p.onPrimary else p.sub
     Row(
         modifier
+            .shadow(
+                elevation = if (selected) 6.dp else 2.dp,
+                shape = RoundedCornerShape(Dim.pill),
+                clip = false,
+            )
             .clip(RoundedCornerShape(Dim.pill))
             .background(bg)
+            .border(1.dp, if (selected) p.primary else p.border, RoundedCornerShape(Dim.pill))
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {
-            Icon(leading, null, tint = fg, modifier = Modifier.size(13.dp))
-            Spacer(Modifier.width(5.dp))
+            Icon(leading, null, tint = fg, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(6.dp))
         }
-        Text(text, fontSize = 12.sp, fontFamily = Fonts.cn, color = fg, maxLines = 1)
+        Text(
+            text,
+            fontSize = 13.sp,
+            fontFamily = Fonts.cn,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = fg,
+            maxLines = 1,
+        )
     }
 }
 
@@ -181,28 +204,34 @@ fun <T> Segmented(
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Dim.radiusSm))
+            .shadow(2.dp, RoundedCornerShape(Dim.pill), clip = false)
+            .clip(RoundedCornerShape(Dim.pill))
             .background(p.fill)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+            .border(1.dp, p.border, RoundedCornerShape(Dim.pill))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         options.forEach { (value, label) ->
             val on = value == selected
             Box(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(Dim.radiusSm - 3.dp))
-                    .background(if (on) p.card else Color.Transparent)
+                    .then(
+                        if (on) Modifier.shadow(5.dp, RoundedCornerShape(Dim.pill), clip = false)
+                        else Modifier
+                    )
+                    .clip(RoundedCornerShape(Dim.pill))
+                    .background(if (on) p.primary else Color.Transparent)
                     .clickable { onSelect(value) }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 10.dp, horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     label,
                     fontSize = 13.sp,
                     fontFamily = Fonts.cn,
-                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (on) p.textDark else p.sub,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                    color = if (on) p.onPrimary else p.sub,
                     maxLines = 1,
                 )
             }
@@ -219,20 +248,31 @@ fun SectionHeader(
 ) {
     val p = palette()
     Row(
-        modifier.fillMaxWidth().padding(start = Dim.page, end = Dim.page, top = 20.dp, bottom = 8.dp),
+        modifier.fillMaxWidth().padding(start = Dim.page, end = Dim.page, top = 24.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(p.primary))
-        Spacer(Modifier.width(7.dp))
+        // 强调色小竖条 + 尾随圆点，像手帐里的标记贴
+        Box(
+            Modifier
+                .width(6.dp)
+                .height(22.dp)
+                .clip(RoundedCornerShape(Dim.pill))
+                .background(p.primary)
+        )
+        Spacer(Modifier.width(10.dp))
         Text(
             text,
-            fontSize = 13.sp,
+            fontSize = 17.sp,
             fontFamily = Fonts.cn,
             fontWeight = FontWeight.Bold,
             color = p.textDark,
             modifier = Modifier.weight(1f),
         )
-        trailing?.invoke()
+        Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFFFC94D)))
+        if (trailing != null) {
+            Spacer(Modifier.width(8.dp))
+            trailing()
+        }
     }
 }
 
@@ -252,6 +292,27 @@ private fun ImageVector.toEmptyArt(): EmptyArt = when (this) {
     else -> EmptyArt.WRITE
 }
 
+/** 空状态背景里的小爱心。 */
+private fun DrawScope.drawEmptyHeart(center: Offset, size: Float, color: Color) {
+    val w = size
+    val h = size * 0.92f
+    val path = Path().apply {
+        moveTo(center.x, center.y + h * 0.42f)
+        cubicTo(
+            center.x - w * 0.62f, center.y + h * 0.02f,
+            center.x - w * 0.46f, center.y - h * 0.52f,
+            center.x, center.y - h * 0.18f,
+        )
+        cubicTo(
+            center.x + w * 0.46f, center.y - h * 0.52f,
+            center.x + w * 0.62f, center.y + h * 0.02f,
+            center.x, center.y + h * 0.42f,
+        )
+        close()
+    }
+    drawPath(path, color)
+}
+
 @Composable
 fun EmptyState(
     icon: ImageVector,
@@ -263,25 +324,76 @@ fun EmptyState(
 ) {
     val p = palette()
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 36.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // 小龙 + 小蛙双人组陪你等第一篇日记（不再套大圆圈，留白收紧）
-        MascotDuo()
-        Spacer(Modifier.height(12.dp))
-        Text(title, fontSize = 16.sp, fontFamily = Fonts.cn, fontWeight = FontWeight.Bold, color = p.textDark)
-        Spacer(Modifier.height(6.dp))
+        // 小龙 + 小蛙双人组陪你等第一篇日记，身后撒一圈圆点和爱心
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxWidth().height(230.dp)) {
+                val w = size.width
+                val h = size.height
+                // 一圈大小不一的糖果圆点
+                val dots = listOf(
+                    Triple(0.06f, 0.18f, 7f), Triple(0.16f, 0.08f, 5f),
+                    Triple(0.86f, 0.10f, 6f), Triple(0.95f, 0.30f, 8f),
+                    Triple(0.04f, 0.58f, 5f), Triple(0.97f, 0.66f, 5f),
+                    Triple(0.12f, 0.88f, 6f), Triple(0.90f, 0.90f, 7f),
+                    Triple(0.50f, 0.04f, 5f), Triple(0.30f, 0.06f, 4f),
+                    Triple(0.72f, 0.05f, 4f),
+                )
+                val dotColors = listOf(
+                    Color(0xFFFFC94D), p.primary, Color(0xFFF58AA2), Color(0xFF7ED491),
+                )
+                dots.forEachIndexed { i, (fx, fy, r) ->
+                    drawCircle(dotColors[i % dotColors.size].copy(alpha = 0.55f), r, Offset(w * fx, h * fy))
+                }
+                drawEmptyHeart(Offset(w * 0.10f, h * 0.38f), 24f, Color(0xFFF58AA2).copy(alpha = 0.7f))
+                drawEmptyHeart(Offset(w * 0.91f, h * 0.50f), 19f, Color(0xFFF58AA2).copy(alpha = 0.55f))
+                drawEmptyHeart(Offset(w * 0.78f, h * 0.20f), 15f, Color(0xFFFFC94D).copy(alpha = 0.8f))
+            }
+            MascotDuo()
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            title,
+            fontSize = 20.sp,
+            fontFamily = Fonts.cn,
+            fontWeight = FontWeight.Bold,
+            color = p.textDark,
+            textAlign = TextAlign.Center,
+            lineHeight = 27.sp,
+        )
+        Spacer(Modifier.height(8.dp))
         Text(
             subtitle,
-            fontSize = 13.sp,
+            fontSize = 14.sp,
             fontFamily = Fonts.cn,
             color = p.sub,
             textAlign = TextAlign.Center,
-            lineHeight = 19.sp,
+            lineHeight = 21.sp,
         )
         if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(20.dp))
-            Pill(text = actionLabel, selected = true, onClick = onAction, modifier = Modifier.height(36.dp))
+            Spacer(Modifier.height(24.dp))
+            Surface(
+                shape = RoundedCornerShape(Dim.pill),
+                color = p.primary,
+                shadowElevation = 8.dp,
+                modifier = Modifier.height(52.dp).clickable { onAction() },
+            ) {
+                Box(
+                    Modifier.padding(horizontal = 32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        actionLabel,
+                        fontSize = 15.sp,
+                        fontFamily = Fonts.cn,
+                        fontWeight = FontWeight.Bold,
+                        color = p.onPrimary,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }
@@ -300,33 +412,35 @@ fun SearchField(
     Row(
         modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .height(52.dp)
+            .shadow(if (p.isDark) 2.dp else 5.dp, RoundedCornerShape(Dim.pill), clip = false)
             .clip(RoundedCornerShape(Dim.pill))
-            .background(p.fill)
-            .padding(start = 14.dp, end = 6.dp),
+            .background(p.card)
+            .border(1.dp, p.border, RoundedCornerShape(Dim.pill))
+            .padding(start = 18.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Default.Search, null, tint = p.sub, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
+        Icon(Icons.Default.Search, null, tint = p.primaryDark, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
             singleLine = true,
-            textStyle = TextStyle(fontSize = 14.sp, color = p.text, fontFamily = Fonts.cn),
+            textStyle = TextStyle(fontSize = 15.sp, color = p.text, fontFamily = Fonts.cn),
             cursorBrush = SolidColor(p.primary),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSearch() }),
             modifier = Modifier.weight(1f),
             decorationBox = { inner ->
                 if (value.isEmpty()) {
-                    Text(placeholder, fontSize = 14.sp, color = p.sub, fontFamily = Fonts.cn, maxLines = 1)
+                    Text(placeholder, fontSize = 15.sp, color = p.sub, fontFamily = Fonts.cn, maxLines = 1)
                 }
                 inner()
             },
         )
         if (value.isNotEmpty()) {
-            IconButton(onClick = { onValueChange("") }, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.Close, "清除", tint = p.sub, modifier = Modifier.size(16.dp))
+            IconButton(onClick = { onValueChange("") }, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Default.Close, "清除", tint = p.sub, modifier = Modifier.size(17.dp))
             }
         }
         trailing?.invoke()
@@ -348,28 +462,35 @@ fun SettingRow(
         modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
-            .padding(horizontal = Dim.pad, vertical = 14.dp),
+            .padding(horizontal = Dim.pad, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
+            // 图标住在柔软的圆圈里，像一颗小糖
             Box(
-                Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(p.primarySoft),
+                Modifier.size(42.dp).clip(CircleShape).background(p.primarySoft),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, null, tint = p.primaryDark, modifier = Modifier.size(17.dp))
+                Icon(icon, null, tint = p.primaryDark, modifier = Modifier.size(20.dp))
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, fontFamily = Fonts.cn, color = p.textDark)
+            Text(
+                title,
+                fontSize = 15.sp,
+                fontFamily = Fonts.cn,
+                fontWeight = FontWeight.SemiBold,
+                color = p.textDark,
+            )
             if (subtitle != null) {
                 Text(
                     subtitle,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     fontFamily = Fonts.cn,
                     color = p.sub,
-                    lineHeight = 17.sp,
-                    modifier = Modifier.padding(top = 2.dp),
+                    lineHeight = 18.sp,
+                    modifier = Modifier.padding(top = 3.dp),
                 )
             }
         }
@@ -421,19 +542,25 @@ fun ConfirmDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = p.card,
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(Dim.radius),
         title = {
-            Text(title, fontFamily = Fonts.cn, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = p.textDark)
+            Text(title, fontFamily = Fonts.cn, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.textDark)
         },
-        text = { Text(text, fontFamily = Fonts.cn, fontSize = 13.sp, color = p.sub, lineHeight = 20.sp) },
+        text = { Text(text, fontFamily = Fonts.cn, fontSize = 14.sp, color = p.sub, lineHeight = 21.sp) },
         confirmButton = {
             TextButton(onClick = { onDismiss(); onConfirm() }) {
-                Text(confirmLabel, fontFamily = Fonts.cn, fontSize = 14.sp, color = if (danger) p.danger else p.primaryDark)
+                Text(
+                    confirmLabel,
+                    fontFamily = Fonts.cn,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (danger) p.danger else p.primaryDark,
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消", fontFamily = Fonts.cn, fontSize = 14.sp, color = p.sub)
+                Text("取消", fontFamily = Fonts.cn, fontSize = 15.sp, color = p.sub)
             }
         },
     )
@@ -463,11 +590,11 @@ fun MessageHost(message: UiMessage?, modifier: Modifier = Modifier, onDismiss: (
             shape = RoundedCornerShape(Dim.pill),
             color = p.card,
             border = BorderStroke(1.dp, p.border),
-            shadowElevation = 6.dp,
+            shadowElevation = 10.dp,
             modifier = Modifier.padding(horizontal = Dim.page),
         ) {
             Row(
-                Modifier.padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(7.dp).clip(CircleShape).background(accent))
@@ -517,7 +644,7 @@ fun AppField(
             .clip(RoundedCornerShape(Dim.radiusSm))
             .background(p.fill)
             .border(1.dp, p.border, RoundedCornerShape(Dim.radiusSm))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BasicTextField(
@@ -556,24 +683,26 @@ fun PrimaryButton(
     Surface(
         shape = RoundedCornerShape(Dim.pill),
         color = if (enabled && !loading) p.primary else p.fill,
+        shadowElevation = if (enabled && !loading) 8.dp else 0.dp,
         modifier = modifier
-            .height(44.dp)
+            .height(52.dp)
             .then(if (enabled && !loading) Modifier.clickable { onClick() } else Modifier),
     ) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
             if (loading) {
                 androidx.compose.material3.CircularProgressIndicator(
-                    Modifier.size(16.dp),
+                    Modifier.size(18.dp),
                     strokeWidth = 2.dp,
                     color = p.primary,
                 )
             } else {
                 Text(
                     text,
-                    fontSize = 14.sp,
+                    fontSize = 15.sp,
                     fontFamily = Fonts.cn,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     color = if (enabled) p.onPrimary else p.sub,
+                    maxLines = 1,
                 )
             }
         }
@@ -592,17 +721,19 @@ fun GhostButton(
     val p = palette()
     Surface(
         shape = RoundedCornerShape(Dim.pill),
-        color = p.fill,
+        color = p.card,
+        border = BorderStroke(1.dp, p.border),
+        shadowElevation = if (p.isDark) 1.dp else 3.dp,
         modifier = modifier
-            .height(44.dp)
+            .height(52.dp)
             .then(if (enabled) Modifier.clickable { onClick() } else Modifier),
     ) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
             Text(
                 text,
-                fontSize = 14.sp,
+                fontSize = 15.sp,
                 fontFamily = Fonts.cn,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.Bold,
                 color = when {
                     !enabled -> p.sub
                     danger -> p.danger
@@ -623,20 +754,38 @@ fun PageBar(
 ) {
     val p = palette()
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
-            IconButton(onClick = onBack) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .size(42.dp)
+                    .shadow(if (p.isDark) 1.dp else 3.dp, CircleShape, clip = false)
+                    .clip(CircleShape)
+                    .background(p.card)
+                    .border(1.dp, p.border, CircleShape),
+            ) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = p.textDark)
             }
+            Spacer(Modifier.width(12.dp))
         } else {
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
         }
-        Column(Modifier.weight(1f).padding(start = if (onBack != null) 0.dp else 4.dp)) {
-            Text(title, fontSize = 19.sp, fontFamily = Fonts.cn, fontWeight = FontWeight.Bold, color = p.textDark)
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                fontSize = 24.sp,
+                fontFamily = Fonts.cn,
+                fontWeight = FontWeight.Bold,
+                color = p.textDark,
+                lineHeight = 30.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             if (subtitle != null) {
-                Text(subtitle, fontSize = 11.sp, fontFamily = Fonts.cn, color = p.sub)
+                Text(subtitle, fontSize = 12.sp, fontFamily = Fonts.cn, color = p.sub)
             }
         }
         actions()
@@ -648,9 +797,9 @@ fun PageBar(
 fun BigNumber(value: String, label: String, modifier: Modifier = Modifier) {
     val p = palette()
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontSize = 24.sp, fontFamily = Fonts.num, fontWeight = FontWeight.Bold, color = p.textDark)
-        Spacer(Modifier.height(4.dp))
-        Text(label, fontSize = 11.sp, fontFamily = Fonts.cn, color = p.sub)
+        Text(value, fontSize = 28.sp, fontFamily = Fonts.num, fontWeight = FontWeight.Bold, color = p.textDark)
+        Spacer(Modifier.height(5.dp))
+        Text(label, fontSize = 12.sp, fontFamily = Fonts.cn, fontWeight = FontWeight.Medium, color = p.sub)
     }
 }
 

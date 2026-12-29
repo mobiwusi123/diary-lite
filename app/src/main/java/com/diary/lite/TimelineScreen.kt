@@ -1,7 +1,9 @@
 package com.diary.lite
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -113,23 +115,24 @@ fun TimelinePane(
             value = query,
             onValueChange = onQuery,
             placeholder = "搜索正文、地点、标签",
-            modifier = Modifier.padding(horizontal = Dim.page, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = Dim.page, vertical = 6.dp),
         )
         Row(
-            Modifier.fillMaxWidth().padding(start = Dim.page, end = Dim.page, top = 8.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.fillMaxWidth().padding(start = Dim.page, end = Dim.page, top = 10.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             TimelineFilter.entries.forEach { f ->
-                Pill(text = f.label, selected = f == filter, onClick = { onFilter(f) })
+                FilterChip(text = f.label, selected = f == filter, onClick = { onFilter(f) })
             }
         }
         if (query.isNotBlank() || filter != TimelineFilter.ALL) {
             Text(
                 "找到 $total 篇" + if (query.isNotBlank()) " · 关键词「$query」" else "",
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontFamily = Fonts.cn,
                 color = p.sub,
-                modifier = Modifier.padding(start = Dim.page, top = 6.dp),
+                modifier = Modifier.padding(start = Dim.page, end = Dim.page, top = 6.dp, bottom = 2.dp),
             )
         }
 
@@ -156,7 +159,7 @@ fun TimelinePane(
         } else {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 8.dp, bottom = Dim.listBottom),
+                contentPadding = PaddingValues(top = 6.dp, bottom = Dim.listBottom),
             ) {
                 shown.forEach { group ->
                     stickyHeader(key = "h_${group.label}") {
@@ -182,7 +185,62 @@ fun TimelinePane(
     }
 }
 
-/** 月份分组头：吸顶 */
+/** 筛选药丸：比通用 Pill 大一号，选中是主色底，未选中是 fill 浅底带描边。 */
+@Composable
+private fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val p = palette()
+    Box(
+        Modifier
+            .height(38.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (selected) p.primary else p.fill)
+            .then(
+                if (selected) Modifier
+                else Modifier.border(1.dp, p.border, RoundedCornerShape(999.dp))
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            fontSize = 14.sp,
+            fontFamily = Fonts.cn,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) p.onPrimary else p.sub,
+            maxLines = 1,
+        )
+    }
+}
+
+/** 卡片上的标签/置顶小药丸：primarySoft 底 + primaryDark 字。 */
+@Composable
+private fun TagChip(text: String, leading: ImageVector? = null) {
+    val p = palette()
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(p.primarySoft)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (leading != null) {
+            Icon(leading, null, tint = p.primaryDark, modifier = Modifier.size(12.dp))
+            Spacer(Modifier.width(4.dp))
+        }
+        Text(
+            text,
+            fontSize = 12.sp,
+            fontFamily = Fonts.cn,
+            fontWeight = FontWeight.SemiBold,
+            color = p.primaryDark,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** 月份分组头：吸顶，主色小圆点 + 大号粗标题 + 篇数小药丸。 */
 @Composable
 private fun MonthHeader(label: String, count: Int, pinned: Boolean) {
     val p = palette()
@@ -190,18 +248,34 @@ private fun MonthHeader(label: String, count: Int, pinned: Boolean) {
         Modifier
             .fillMaxWidth()
             .background(p.bg)
-            .padding(start = Dim.page, end = Dim.page, top = 14.dp, bottom = 8.dp),
+            .padding(start = Dim.page, end = Dim.page, top = 18.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(Modifier.size(9.dp).clip(CircleShape).background(p.primary))
+        Spacer(Modifier.width(8.dp))
+        Text(label, fontSize = 18.sp, fontFamily = Fonts.cn, fontWeight = FontWeight.Bold, color = p.textDark)
         if (pinned) {
-            Icon(Icons.Default.PushPin, null, tint = p.primary, modifier = Modifier.size(13.dp))
             Spacer(Modifier.width(6.dp))
+            Icon(Icons.Default.PushPin, null, tint = p.primary, modifier = Modifier.size(14.dp))
         }
-        Text(label, fontSize = 13.sp, fontFamily = Fonts.cn, fontWeight = FontWeight.Bold, color = p.textDark)
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f).height(1.dp).background(p.divider))
-        Spacer(Modifier.width(8.dp))
-        Text("$count 篇", fontSize = 11.sp, fontFamily = Fonts.cn, color = p.sub)
+        Spacer(Modifier.width(10.dp))
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(p.primarySoft)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        ) {
+            Text(
+                "$count 篇",
+                fontSize = 11.sp,
+                fontFamily = Fonts.cn,
+                fontWeight = FontWeight.Bold,
+                color = p.primaryDark,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -228,67 +302,78 @@ fun DiaryCard(
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (selected) p.primarySoft.copy(alpha = 0.55f) else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = { menu = true })
-            .padding(start = Dim.page, end = Dim.page, bottom = 10.dp),
+            .padding(start = Dim.page, end = Dim.page, bottom = 14.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        // 左侧日期栏
+        // 左侧日期栏：大数字坐在软圆里，下面挂星期小药丸
         Column(
-            Modifier.width(52.dp).padding(top = 6.dp),
+            Modifier.width(56.dp).padding(top = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                Dates.day(d.createTime),
-                fontSize = 26.sp,
-                fontFamily = Fonts.day,
-                color = if (selected) p.primaryDark else p.textDark,
-                lineHeight = 28.sp,
-            )
-            Text(
-                Dates.week(d.createTime),
-                fontSize = 10.sp,
-                fontFamily = Fonts.cn,
-                color = p.sub,
-                modifier = Modifier.padding(top = 1.dp),
-            )
+            Box(
+                Modifier
+                    .size(54.dp)
+                    .clip(CircleShape)
+                    .background(if (selected) p.primarySoft else p.fill),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    Dates.day(d.createTime),
+                    fontSize = 24.sp,
+                    fontFamily = Fonts.day,
+                    fontWeight = FontWeight.Bold,
+                    color = if (selected) p.primaryDark else p.textDark,
+                    lineHeight = 26.sp,
+                    maxLines = 1,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (selected) p.primarySoft else p.fill)
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    Dates.week(d.createTime),
+                    fontSize = 10.sp,
+                    fontFamily = Fonts.cn,
+                    fontWeight = FontWeight.Medium,
+                    color = if (selected) p.primaryDark else p.sub,
+                    maxLines = 1,
+                )
+            }
             if (d.isPinned) {
-                Spacer(Modifier.height(4.dp))
-                Box(Modifier.size(5.dp).clip(CircleShape).background(p.primary))
+                Spacer(Modifier.height(6.dp))
+                Box(Modifier.size(6.dp).clip(CircleShape).background(p.primary))
             }
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
 
         Surface(
-            shape = RoundedCornerShape(Dim.radius),
+            shape = RoundedCornerShape(28.dp),
             color = tint ?: p.card,
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                if (selected) p.primary.copy(alpha = 0.55f) else p.border,
+            border = BorderStroke(
+                if (selected) 1.5.dp else 1.dp,
+                if (selected) p.primary.copy(alpha = 0.7f) else p.border,
             ),
+            shadowElevation = if (selected) 8.dp else 3.dp,
             modifier = Modifier.weight(1f),
         ) {
-            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                 val tag = d.displayTag
                 if (tag.isNotBlank() || d.isPinned) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (d.isPinned) {
-                            Pill(text = "置顶", selected = true, leading = Icons.Default.PushPin)
+                            TagChip(text = "置顶", leading = Icons.Default.PushPin)
                             if (tag.isNotBlank()) Spacer(Modifier.width(6.dp))
                         }
                         if (tag.isNotBlank()) {
-                            Text(
-                                tag,
-                                fontSize = 12.sp,
-                                fontFamily = Fonts.cn,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (tint == null) p.primaryDark else ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            TagChip(text = tag)
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
                 }
 
                 Row(verticalAlignment = Alignment.Top) {
@@ -297,33 +382,33 @@ fun DiaryCard(
                         fontSize = 15.sp,
                         fontFamily = Fonts.cn,
                         color = ink,
-                        lineHeight = 23.sp,
+                        lineHeight = 24.sp,
                         maxLines = 6,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                     val cover = d.allImageNames.firstOrNull()
                     if (cover != null) {
-                        Spacer(Modifier.width(10.dp))
-                        ThumbImage(cover, Modifier.size(64.dp).clip(RoundedCornerShape(Dim.radiusXs)))
+                        Spacer(Modifier.width(12.dp))
+                        ThumbImage(cover, Modifier.size(72.dp).clip(RoundedCornerShape(18.dp)))
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Schedule, null, tint = p.sub, modifier = Modifier.size(12.dp))
+                    Icon(Icons.Default.Schedule, null, tint = p.sub, modifier = Modifier.size(13.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(Dates.time(d.createTime), fontSize = 11.sp, fontFamily = Fonts.cn, color = p.sub)
+                    Text(Dates.time(d.createTime), fontSize = 11.sp, fontFamily = Fonts.cn, color = p.sub, maxLines = 1)
                     val imgCount = d.allImageNames.size
                     if (imgCount > 0) {
                         Spacer(Modifier.width(10.dp))
-                        Icon(Icons.Default.Image, null, tint = p.sub, modifier = Modifier.size(12.dp))
+                        Icon(Icons.Default.Image, null, tint = p.sub, modifier = Modifier.size(13.dp))
                         Spacer(Modifier.width(3.dp))
-                        Text("$imgCount", fontSize = 11.sp, fontFamily = Fonts.num, color = p.sub)
+                        Text("$imgCount", fontSize = 11.sp, fontFamily = Fonts.num, color = p.sub, maxLines = 1)
                     }
                     if (d.address.isNotBlank()) {
                         Spacer(Modifier.width(10.dp))
-                        Icon(Icons.Default.LocationOn, null, tint = p.sub, modifier = Modifier.size(12.dp))
+                        Icon(Icons.Default.LocationOn, null, tint = p.sub, modifier = Modifier.size(13.dp))
                         Spacer(Modifier.width(2.dp))
                         Text(
                             d.address,
@@ -337,7 +422,10 @@ fun DiaryCard(
                     }
                     Spacer(Modifier.weight(1f))
                     Box {
-                        IconButton(onClick = { menu = true }, modifier = Modifier.size(24.dp)) {
+                        IconButton(
+                            onClick = { menu = true },
+                            modifier = Modifier.size(28.dp).clip(CircleShape).background(p.fill),
+                        ) {
                             Icon(Icons.Default.MoreHoriz, "更多", tint = p.sub, modifier = Modifier.size(16.dp))
                         }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

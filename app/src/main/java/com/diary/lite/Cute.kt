@@ -7,16 +7,28 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -65,15 +77,91 @@ fun MascotArt(
         contentScale = ContentScale.Fit,
         modifier = modifier
             .size(size)
-            .offset(y = (-lift * 4).dp),
+            .offset(y = (-lift * 5).dp),
     )
 }
 
-/** 空状态的双人组：小龙 + 小蛙并排。 */
+/** 四角小星星（闪光），给双人组当背景装饰。 */
+private fun DrawScope.drawSparkle(center: Offset, radius: Float, color: Color) {
+    val waist = radius * 0.28f
+    val path = Path().apply {
+        moveTo(center.x, center.y - radius)
+        quadraticBezierTo(center.x + waist, center.y - waist, center.x + radius, center.y)
+        quadraticBezierTo(center.x + waist, center.y + waist, center.x, center.y + radius)
+        quadraticBezierTo(center.x - waist, center.y + waist, center.x - radius, center.y)
+        quadraticBezierTo(center.x - waist, center.y - waist, center.x, center.y - radius)
+        close()
+    }
+    drawPath(path, color)
+}
+
+/** 一颗圆乎乎的小爱心。 */
+private fun DrawScope.drawHeart(center: Offset, size: Float, color: Color) {
+    val w = size
+    val h = size * 0.92f
+    val path = Path().apply {
+        moveTo(center.x, center.y + h * 0.42f)
+        cubicTo(
+            center.x - w * 0.62f, center.y + h * 0.02f,
+            center.x - w * 0.46f, center.y - h * 0.52f,
+            center.x, center.y - h * 0.18f,
+        )
+        cubicTo(
+            center.x + w * 0.46f, center.y - h * 0.52f,
+            center.x + w * 0.62f, center.y + h * 0.02f,
+            center.x, center.y + h * 0.42f,
+        )
+        close()
+    }
+    drawPath(path, color)
+}
+
+/**
+ * 空状态的双人组：小龙 + 小蛙并排，脚下有一片柔软的椭圆地影，
+ * 身后散着星星、爱心和圆点，像贴纸一样热闹。
+ * 尺寸跟着可用宽度走：宽屏更大，窄屏自动收一点，绝不溢出。
+ */
 @Composable
 fun MascotDuo(modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
-        MascotArt(Mascot.DRAGON, size = 168.dp)
-        MascotArt(Mascot.FROG, size = 168.dp)
+    val p = palette()
+    BoxWithConstraints(modifier) {
+        val available = if (maxWidth == Dp.Infinity) 364.dp else maxWidth
+        val each = minOf(available / 2, 192.dp)
+        Box(
+            Modifier.fillMaxWidth().height(each + 30.dp),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Canvas(Modifier.matchParentSize()) {
+                val w = size.width
+                val h = size.height
+                // 身后的小装饰（先画，吉祥物压在上面）
+                drawSparkle(Offset(w * 0.08f, h * 0.20f), 13f, Color(0xFFFFC94D).copy(alpha = 0.85f))
+                drawSparkle(Offset(w * 0.92f, h * 0.16f), 16f, p.primary.copy(alpha = 0.55f))
+                drawSparkle(Offset(w * 0.50f, h * 0.07f), 10f, Color(0xFFF58AA2).copy(alpha = 0.8f))
+                drawSparkle(Offset(w * 0.84f, h * 0.48f), 9f, Color(0xFFFFC94D).copy(alpha = 0.7f))
+                drawHeart(Offset(w * 0.17f, h * 0.46f), 22f, Color(0xFFF58AA2).copy(alpha = 0.75f))
+                drawHeart(Offset(w * 0.88f, h * 0.70f), 17f, Color(0xFFF58AA2).copy(alpha = 0.55f))
+                drawCircle(p.primary.copy(alpha = 0.35f), 6f, Offset(w * 0.28f, h * 0.14f))
+                drawCircle(Color(0xFFFFC94D).copy(alpha = 0.65f), 5f, Offset(w * 0.70f, h * 0.24f))
+                drawCircle(Color(0xFF7ED491).copy(alpha = 0.6f), 7f, Offset(w * 0.05f, h * 0.68f))
+                drawCircle(p.primary.copy(alpha = 0.28f), 4.5f, Offset(w * 0.62f, h * 0.10f))
+                // 脚下的柔软地影：一大一小两层椭圆，边缘感更软
+                val shadow = if (p.isDark) Color.Black else Color(0xFFB07A45)
+                drawOval(
+                    color = shadow.copy(alpha = if (p.isDark) 0.34f else 0.16f),
+                    topLeft = Offset(w * 0.10f, h - 30f),
+                    size = Size(w * 0.80f, 30f),
+                )
+                drawOval(
+                    color = shadow.copy(alpha = if (p.isDark) 0.30f else 0.14f),
+                    topLeft = Offset(w * 0.20f, h - 24f),
+                    size = Size(w * 0.60f, 22f),
+                )
+            }
+            Row(verticalAlignment = Alignment.Bottom) {
+                MascotArt(Mascot.DRAGON, size = each)
+                MascotArt(Mascot.FROG, size = each)
+            }
+        }
     }
 }

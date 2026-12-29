@@ -4,7 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -31,6 +34,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
@@ -52,10 +56,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -179,40 +186,66 @@ fun AppRoot(
         containerColor = p.bg,
         bottomBar = {
             if (!wide && !showSettings) {
-                NavigationBar(containerColor = p.card, tonalElevation = 0.dp) {
-                    Tab.entries.forEach { t ->
-                        NavigationBarItem(
-                            selected = tab == t,
-                            onClick = { tab = t },
-                            icon = { Icon(t.icon, t.label) },
-                            label = { Text(t.label, fontFamily = Fonts.cn, fontSize = 11.sp) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = p.primary,
-                                selectedTextColor = p.primary,
-                                indicatorColor = p.primarySoft,
-                                unselectedIconColor = p.sub,
-                                unselectedTextColor = p.sub,
-                            ),
-                        )
+                // 悬浮胶囊底栏：卡片色 + 大圆角 + 柔和阴影，选中态是 primarySoft 药丸指示器
+                Surface(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                    shape = RoundedCornerShape(30.dp),
+                    color = p.card,
+                    border = BorderStroke(1.dp, p.border),
+                    shadowElevation = 12.dp,
+                ) {
+                    NavigationBar(
+                        modifier = Modifier.height(76.dp),
+                        containerColor = p.card,
+                        tonalElevation = 0.dp,
+                    ) {
+                        Tab.entries.forEach { t ->
+                            val selected = tab == t
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { tab = t },
+                                icon = { Icon(t.icon, t.label, modifier = Modifier.size(24.dp)) },
+                                label = {
+                                    Text(
+                                        t.label,
+                                        fontFamily = Fonts.cn,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = p.primary,
+                                    selectedTextColor = p.primary,
+                                    indicatorColor = p.primarySoft,
+                                    unselectedIconColor = p.sub,
+                                    unselectedTextColor = p.sub,
+                                ),
+                            )
+                        }
                     }
                 }
             }
         },
         floatingActionButton = {
             if (tab == Tab.TIMELINE && !showSettings) {
+                // 奶黄胶囊：小龙探头 + 粗字，浅深色都用奶黄底配深棕字
                 FloatingActionButton(
                     onClick = { openEditor(null) },
-                    containerColor = p.primary,
-                    contentColor = p.onPrimary,
-                    shape = RoundedCornerShape(28.dp),
+                    containerColor = Color(0xFFFFC94D),
+                    contentColor = Color(0xFF4A3205),
+                    shape = RoundedCornerShape(999.dp),
+                    elevation = FloatingActionButtonDefaults.elevation(
+                        defaultElevation = 10.dp,
+                        pressedElevation = 14.dp,
+                    ),
                 ) {
                     Row(
-                        Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        MascotArt(Mascot.DRAGON, size = 42.dp, bob = false)
-                        Spacer(Modifier.width(6.dp))
-                        Text("写日记", fontFamily = Fonts.cn, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        MascotArt(Mascot.DRAGON, size = 46.dp, bob = false)
+                        Spacer(Modifier.width(8.dp))
+                        Text("写日记", fontFamily = Fonts.cn, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -226,8 +259,15 @@ fun AppRoot(
                         NavigationRailItem(
                             selected = tab == t,
                             onClick = { tab = t },
-                            icon = { Icon(t.icon, t.label) },
-                            label = { Text(t.label, fontFamily = Fonts.cn, fontSize = 11.sp) },
+                            icon = { Icon(t.icon, t.label, modifier = Modifier.size(24.dp)) },
+                            label = {
+                                Text(
+                                    t.label,
+                                    fontFamily = Fonts.cn,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (tab == t) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            },
                             colors = NavigationRailItemDefaults.colors(
                                 selectedIconColor = p.primary,
                                 selectedTextColor = p.primary,
@@ -238,20 +278,23 @@ fun AppRoot(
                         )
                     }
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = { state.sync() }) {
+                    SoftIconButton(onClick = { state.sync() }) {
                         if (state.syncing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = p.primary)
-                        else Icon(Icons.Default.Sync, "同步", tint = p.sub)
-                    }
-                    IconButton(onClick = { showNotes = true }) {
-                        Icon(Icons.Default.Bookmarks, "阅读标注", tint = p.sub)
-                    }
-                    IconButton(onClick = { showExport = true }) {
-                        Icon(Icons.Default.FileDownload, "导出", tint = p.sub)
-                    }
-                    IconButton(onClick = { showSettings = true }) {
-                        Icon(Icons.Default.Settings, "设置", tint = p.sub)
+                        else Icon(Icons.Default.Sync, "同步", tint = p.sub, modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.height(8.dp))
+                    SoftIconButton(onClick = { showNotes = true }) {
+                        Icon(Icons.Default.Bookmarks, "阅读标注", tint = p.sub, modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    SoftIconButton(onClick = { showExport = true }) {
+                        Icon(Icons.Default.FileDownload, "导出", tint = p.sub, modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    SoftIconButton(onClick = { showSettings = true }) {
+                        Icon(Icons.Default.Settings, "设置", tint = p.sub, modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.height(12.dp))
                 }
             }
 
@@ -437,7 +480,23 @@ fun AppRoot(
     }
 }
 
-/** 时间线顶栏：标题 + 数量 + 动作。旧版把搜索、视图切换、标注全塞在渐变顶栏里。 */
+/** 柔软的圆形图标按钮：fill 浅底圆，顶栏和宽屏侧栏共用。 */
+@Composable
+private fun SoftIconButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+    val p = palette()
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(40.dp).clip(CircleShape).background(p.fill),
+    ) {
+        content()
+    }
+}
+
+/**
+ * 时间线顶栏：一张大圆角卡片。
+ * 小龙坐在 primarySoft 软圆里，标题放大，动作收进第二行靠右的软圆按钮，
+ * 免得四个图标把副标题挤没。宽屏时动作在侧栏里，这里只留标题行。
+ */
 @Composable
 private fun HomeBar(
     count: Int,
@@ -449,24 +508,70 @@ private fun HomeBar(
     onSettings: () -> Unit,
 ) {
     val p = palette()
-    Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = Dim.page, end = Dim.page, top = 12.dp, bottom = 8.dp),
+        shape = RoundedCornerShape(28.dp),
+        color = p.card,
+        border = BorderStroke(1.dp, p.border),
+        shadowElevation = 3.dp,
     ) {
-        MascotArt(Mascot.DRAGON, size = 48.dp, bob = false)
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f)) {
-            Text("阅记", fontSize = 22.sp, fontFamily = Fonts.cn, fontWeight = FontWeight.Bold, color = p.textDark)
-            Text("共${count}篇 · 今天也记一点吧", fontSize = 11.sp, fontFamily = Fonts.cn, color = p.sub, maxLines = 1, softWrap = false)
-        }
-        if (!wide) {
-            IconButton(onClick = onSync, modifier = Modifier.size(40.dp)) {
-                if (syncing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = p.primary)
-                else Icon(Icons.Default.Sync, "同步", tint = p.sub)
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(64.dp).clip(CircleShape).background(p.primarySoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    MascotArt(Mascot.DRAGON, size = 54.dp, bob = false)
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "阅记",
+                        fontSize = 28.sp,
+                        lineHeight = 32.sp,
+                        fontFamily = Fonts.cn,
+                        fontWeight = FontWeight.Bold,
+                        color = p.textDark,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "共${count}篇 · 今天也记一点吧",
+                        fontSize = 13.sp,
+                        fontFamily = Fonts.cn,
+                        color = p.sub,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-            IconButton(onClick = onNotes, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.Bookmarks, "阅读标注", tint = p.sub) }
-            IconButton(onClick = onExport, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.FileDownload, "导出", tint = p.sub) }
-            IconButton(onClick = onSettings, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.Settings, "设置", tint = p.sub) }
+            if (!wide) {
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SoftIconButton(onClick = onSync) {
+                        if (syncing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = p.primary)
+                        else Icon(Icons.Default.Sync, "同步", tint = p.sub, modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    SoftIconButton(onClick = onNotes) {
+                        Icon(Icons.Default.Bookmarks, "阅读标注", tint = p.sub, modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    SoftIconButton(onClick = onExport) {
+                        Icon(Icons.Default.FileDownload, "导出", tint = p.sub, modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    SoftIconButton(onClick = onSettings) {
+                        Icon(Icons.Default.Settings, "设置", tint = p.sub, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
         }
     }
 }
