@@ -120,6 +120,8 @@ public class PageView extends View {
     /** 选区锚点：按住的那个字符绝对偏移；扩选时一端固定、另一端跟触点。 */
     private int anchor;
     private int autoSkips;
+    /** 已发出切章请求、等新正文 setText 回来；期间不再重复回调，避免连点跳章。 */
+    private boolean chapterRequested;
     /** 正在拖动的选区把手：0 无，1 起始端，-1 结束端。 */
     private int draggingHandle;
     private android.os.Handler handler = new android.os.Handler();
@@ -378,6 +380,7 @@ public class PageView extends View {
         scroller.forceFinished(true);
         scrollY = 0;
         autoSkips = 0;
+        chapterRequested = false;
         lastNotifyPage = -1;
         lastNotifyOffset = -1;
         fullLayout = null;
@@ -422,7 +425,7 @@ public class PageView extends View {
             invalidate();
             return true;
         }
-        if (callback != null) callback.onNextChapter();
+        requestNextChapter();
         return false;
     }
 
@@ -440,8 +443,25 @@ public class PageView extends View {
             invalidate();
             return true;
         }
-        if (callback != null) callback.onPrevChapter();
+        requestPrevChapter();
         return false;
+    }
+
+    private void requestNextChapter() {
+        if (chapterRequested || callback == null) return;
+        chapterRequested = true;
+        callback.onNextChapter();
+    }
+
+    private void requestPrevChapter() {
+        if (chapterRequested || callback == null) return;
+        chapterRequested = true;
+        callback.onPrevChapter();
+    }
+
+    /** 切章失败或已到全书末尾时放开锁，允许用户再次翻页。 */
+    public void clearChapterRequest() {
+        chapterRequested = false;
     }
 
     private void notifyPage() {
@@ -700,14 +720,14 @@ public class PageView extends View {
             if (over > dp(24) && autoSkips < 6) {
                 autoSkips++;
                 scrollY = 0;
-                if (callback != null) callback.onNextChapter();
+                requestNextChapter();
             }
         } else if (scrollY < 0) {
             int over = -scrollY;
             scrollY = 0;
             if (over > dp(24) && autoSkips < 6) {
                 autoSkips++;
-                if (callback != null) callback.onPrevChapter();
+                requestPrevChapter();
             }
         }
         notifyPage();
@@ -1081,7 +1101,10 @@ public class PageView extends View {
                 scrollY = max;
                 notifyPage();
                 invalidate();
-                if (autoSkips < 6 && callback != null) callback.onNextChapter();
+                if (autoSkips < 6) {
+                    autoSkips++;
+                    requestNextChapter();
+                }
                 return;
             }
             if (curr < -dp(24)) {
@@ -1089,7 +1112,10 @@ public class PageView extends View {
                 scrollY = 0;
                 notifyPage();
                 invalidate();
-                if (autoSkips < 6 && callback != null) callback.onPrevChapter();
+                if (autoSkips < 6) {
+                    autoSkips++;
+                    requestPrevChapter();
+                }
                 return;
             }
             scrollY = Math.max(0, Math.min(curr, max));

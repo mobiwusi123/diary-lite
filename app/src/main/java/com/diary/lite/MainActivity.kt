@@ -312,7 +312,7 @@ fun AppRoot(
                         onImport = { state.importJson(it) },
                         onNotice = notify,
                         onBack = { showSettings = false; state.refresh() },
-                        versionName = "2.10",
+                        versionName = "2.15",
                     )
                 } else when (tab) {
                     Tab.TIMELINE -> {

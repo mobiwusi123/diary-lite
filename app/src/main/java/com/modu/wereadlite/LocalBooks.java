@@ -183,6 +183,9 @@ public final class LocalBooks {
             for (com.diary.lite.BookNavItem item : nav) {
                 int idx = item.getChapterIndex();
                 if (idx < 0 || idx >= seen.length) continue;
+                // 一个 spine 章节可能被目录里的多个小节指向（如章内小节），
+                // 重复列出会让「下一章」原地重复同一章正文，只保留第一次出现。
+                if (seen[idx]) continue;
                 seen[idx] = true;
                 Map<String, Object> row = new HashMap<String, Object>();
                 row.put("uid", String.valueOf(idx));

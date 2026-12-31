@@ -66,8 +66,10 @@ public class ReaderActivity extends Activity implements PageView.Callback,
         @Override
         public void run() {
             if (!autoFlipping) return;
-            onNextChapter();
-            ui.postDelayed(this, store.autoFlipSec() * 1000L);
+            // 自动翻页是「一页一页翻」，翻到章尾由 next() 自动切下一章；
+            // 已经是全书最后一章时 onNextChapter 会停掉自动翻页。
+            pageView.next();
+            if (autoFlipping) ui.postDelayed(this, store.autoFlipSec() * 1000L);
         }
     };
     private View tocPanel;
@@ -117,6 +119,8 @@ public class ReaderActivity extends Activity implements PageView.Callback,
     /** 正在同步时避免开书/手动/关书三条链路重入。 */
     private volatile boolean syncing;
     private int loadToken;
+    /** 正在切换章节：加载完成前忽略新的翻章请求，避免连点跳过一章。 */
+    private boolean chapterLoading;
     private boolean demo;
     /** 当前阅读页是否夜间配色。 */
     private boolean night;
@@ -2123,6 +2127,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
                              final boolean auto) {
         if (index < 0 || index >= chapters.size()) return;
         if (!auto) autoSkips = 0;
+        chapterLoading = true;
         chapterIndex = index;
         final Map<String, Object> chapter = chapters.get(index);
         chapterTitle = String.valueOf(chapter.get("title"));
@@ -2163,6 +2168,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
                                     localMarks.addAll(Highlights.decode(store.highlights(bookId)));
                                 }
                                 autoSkips = 0;
+                                chapterLoading = false;
                                 hideOverlay();
                                 pageView.setText(body, startAtEnd, offset);
                                 store.setLastPos(bookId, chapterIndex, pageView.currentOffset());
@@ -2184,6 +2190,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
                 public void run() {
                     ctx = null;
                     currentText = body;
+                    chapterLoading = false;
                     hideOverlay();
                     pageView.setText(body, startAtEnd, offset);
                 }
@@ -2235,6 +2242,7 @@ public class ReaderActivity extends Activity implements PageView.Callback,
                                 localMarks.addAll(Highlights.decode(store.highlights(bookId)));
                             }
                             autoSkips = 0;
+                            chapterLoading = false;
                             hideOverlay();
                             pageView.setText(body, startAtEnd, offset);
                             store.setLastPos(bookId, chapterIndex, pageView.currentOffset());
@@ -2767,6 +2775,8 @@ public class ReaderActivity extends Activity implements PageView.Callback,
         ui.post(new Runnable() {
             @Override
             public void run() {
+                chapterLoading = false;
+                if (pageView != null) pageView.clearChapterRequest();
                 overlay.setVisibility(View.VISIBLE);
                 overlay.setText("加载失败\n" + (e.getMessage() == null ? e.toString() : e.getMessage()));
             }
@@ -2795,20 +2805,25 @@ public class ReaderActivity extends Activity implements PageView.Callback,
 
     @Override
     public void onNextChapter() {
+        if (chapterLoading) return;
         int next = nextReadable(chapterIndex + 1, 1);
         if (next >= 0) {
             loadChapter(next, false, 0);
         } else {
+            if (pageView != null) pageView.clearChapterRequest();
+            stopAutoFlipAtBookEnd();
             brief("已经是最后一章了");
         }
     }
 
     @Override
     public void onPrevChapter() {
+        if (chapterLoading) return;
         int prev = nextReadable(chapterIndex - 1, -1);
         if (prev >= 0) {
             loadChapter(prev, true, 0);
         } else {
+            if (pageView != null) pageView.clearChapterRequest();
             brief("已经是第一章了");
         }
     }
@@ -2816,6 +2831,14 @@ public class ReaderActivity extends Activity implements PageView.Callback,
     @Override
     public void onMenu() {
         toggleToolbar();
+    }
+
+    /** 自动翻页翻到全书末尾时自动停下，按钮恢复「开启自动翻页」。 */
+    private void stopAutoFlipAtBookEnd() {
+        if (!autoFlipping) return;
+        autoFlipping = false;
+        ui.removeCallbacks(autoFlipTick);
+        if (autoFlipBtn != null) autoFlipBtn.setText("开启自动翻页");
     }
 
     @Override
